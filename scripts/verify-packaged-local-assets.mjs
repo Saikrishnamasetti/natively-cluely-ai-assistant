@@ -110,6 +110,10 @@ const REQUIRED_ASARUNPACK_GLOBS = [
   '**/node_modules/detect-libc/**',
   '**/node_modules/semver/**',
   '**/node_modules/@img/**',
+  // 2026-11-25: read-aloud's Natural voice. utilityProcess.fork needs the worker
+  // as a real file, and the addon loads the DLLs/dylibs beside it from disk.
+  '**/piperWorker.js',
+  '**/node_modules/sherpa-onnx-*/**',
 ];
 
 // Required built worker scripts (only checked after build:electron has run).
@@ -121,6 +125,7 @@ const REQUIRED_WORKER_FILES = [
   // GGUF embedders run inside localEmbeddingWorker.js above; rerankers have
   // their own worker.
   'dist-electron/electron/rag/ggufRerankerWorker.js',
+  'dist-electron/electron/audio/tts/piperWorker.js',
 ];
 
 // Required native binaries for the packaged app (the asarUnpack globs must place
@@ -152,6 +157,11 @@ const REQUIRED_UNPACKED_NATIVE_DARWIN = [
   'node_modules/sqlite-vec-darwin-x64/vec0.dylib',
   'native-module/index.darwin-arm64.node',
   'native-module/index.darwin-x64.node',
+  // Read-aloud's Natural voice: both slices (scripts/ensure-sherpa-mac-deps.js).
+  'node_modules/sherpa-onnx-darwin-arm64/sherpa-onnx.node',
+  'node_modules/sherpa-onnx-darwin-arm64/libonnxruntime.dylib',
+  'node_modules/sherpa-onnx-darwin-x64/sherpa-onnx.node',
+  'node_modules/sherpa-onnx-darwin-x64/libonnxruntime.dylib',
 ];
 // Windows entries are UNVERIFIED against a real packaged artifact — this repo
 // has no Windows machine to build and check one from. They are derived from
@@ -184,6 +194,10 @@ const REQUIRED_UNPACKED_NATIVE_WIN32 = [
   'node_modules/@node-llama-cpp/win-x64/bins/win-x64/msvcp140_1.dll',
   'node_modules/@node-llama-cpp/win-x64/bins/win-x64/vcruntime140.dll',
   'node_modules/@node-llama-cpp/win-x64/bins/win-x64/vcruntime140_1.dll',
+  // Read-aloud's Natural voice. Its CRT is linked statically: no VC++ runtime beside it.
+  'node_modules/sherpa-onnx-win-x64/sherpa-onnx.node',
+  'node_modules/sherpa-onnx-win-x64/sherpa-onnx-c-api.dll',
+  'node_modules/sherpa-onnx-win-x64/onnxruntime.dll',
 ];
 // native-module ships one of two ABI variants per arch (index.js tries msvc
 // first, falls back to gnu) — checked with checkAny, not checkFile.

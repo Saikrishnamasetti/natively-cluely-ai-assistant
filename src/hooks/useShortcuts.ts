@@ -13,6 +13,7 @@ export interface ShortcutConfig {
     codeHint: string[];
     brainstorm: string[];
     acceptSuggestion: string[];
+    pauseReadAloud: string[];
     shorten: string[];
     recap: string[];
     scrollUp: string[];
@@ -51,6 +52,7 @@ function buildDefaultShortcuts(): ShortcutConfig {
         codeHint: [mod, '6'],
         brainstorm: [mod, '7'],
         acceptSuggestion: [mod, '8'],
+        pauseReadAloud: [isMac ? '⌃' : 'Ctrl', '`'],
         shorten: [],
         recap: [],
         scrollUp: [mod, '↑'],
@@ -101,6 +103,7 @@ const BACKEND_ID_TO_ACTION: Partial<Record<string, keyof ShortcutConfig>> = {
     'chat:codeHint': 'codeHint',
     'chat:brainstorm': 'brainstorm',
     'chat:acceptSuggestion': 'acceptSuggestion',
+    'chat:pauseReadAloud': 'pauseReadAloud',
     'chat:shorten': 'shorten',
     'chat:recap': 'recap',
     'chat:scrollUp': 'scrollUp',
@@ -301,6 +304,7 @@ export const useShortcuts = () => {
             case 'codeHint': backendId = 'chat:codeHint'; break;
             case 'brainstorm': backendId = 'chat:brainstorm'; break;
             case 'acceptSuggestion': backendId = 'chat:acceptSuggestion'; break;
+            case 'pauseReadAloud': backendId = 'chat:pauseReadAloud'; break;
             case 'shorten': backendId = 'chat:shorten'; break;
             case 'recap': backendId = 'chat:recap'; break;
             case 'scrollUp': backendId = 'chat:scrollUp'; break;

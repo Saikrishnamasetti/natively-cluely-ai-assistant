@@ -72,6 +72,7 @@ const UNPACKED_CALLERS = [
   { what: 'the GGUF reranker worker', segments: ['rag', 'ggufRerankerWorker.js'] },
   { what: 'the extension host bootstrap', segments: ['services', 'extensions', 'host', 'bootstrap.js'] },
   { what: 'the local embedding worker', segments: ['rag', 'providers', 'localEmbeddingWorker.js'] },
+  { what: "read-aloud's Natural voice worker", segments: ['audio', 'tts', 'piperWorker.js'] },
 ];
 
 test('every script we rewrite out of the asar is actually unpacked', () => {

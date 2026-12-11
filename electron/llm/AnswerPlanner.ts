@@ -2,7 +2,7 @@ import type { IntentResult } from './PlannerDecision';
 import type { ExtractedQuestion } from './transcriptQuestionExtractor';
 import { CODING_CONTRACT, CODING_CONTRACT_IMPL, CODING_VERIFICATION_INSTRUCTION, CODING_SHAPE_CONTRACTS, type CodingShape } from './codingContract';
 import { detectAnswerStyle, type AnswerStyle } from './answerStyle';
-import { classifyTargetSpeakability, classifyShortBand, shortBandTargetWords, HARD_MAX_WORDS, SPOKEN_FULL_PROMPT_MAX_WORDS } from './speakability';
+import { classifyTargetSpeakability, classifyShortBand, shortBandTargetWords, HARD_MAX_WORDS, SPOKEN_FULL_PROMPT_MAX_WORDS, ELABORATION_TARGET, isElaborationRequest, isStructuredAnswerType } from './speakability';
 import { analyzeUserInstructions, getRegisteredUserInstructions, userInstructionsOverrideAppLength } from './userInstructionContract';
 import { applyModeFallback, type ActiveModeInfo } from './modeProfiles';
 import { classifyDocumentQuestionShape } from './documentGroundedPrompt';
@@ -2305,7 +2305,12 @@ const SPEAKABLE_RENDERING_DIRECTIVE =
 
 // The fuller-spoken-answer cap (STAR stories, multi-part, pressured negotiation).
 const spokenFullDirective = (): string =>
-  `LENGTH LIMIT: at most ${SPOKEN_FULL_PROMPT_MAX_WORDS} words (~45 seconds spoken) — a hard cap, not a target. This is a LIVE spoken answer: make the point completely, then stop — do not enumerate every angle. If your draft runs past ${SPOKEN_FULL_PROMPT_MAX_WORDS} words, cut whole branches, not adjectives.`;
+  `LENGTH LIMIT: at most ${SPOKEN_FULL_PROMPT_MAX_WORDS} words (about a minute spoken) — a hard cap, not a target. This is a LIVE spoken answer: make the point completely, then stop — do not enumerate every angle. If your draft runs past ${SPOKEN_FULL_PROMPT_MAX_WORDS} words, cut whole branches, not adjectives.`;
+
+// A spoken ask for more detail. "At most N words" alone gave 81 words to "give me more
+// detailed examples" (2026-12-10 interview), so this sets a floor as well as a ceiling.
+const elaborationDirective = (): string =>
+  `LENGTH: they asked for MORE DETAIL, so this answer must be clearly longer than a normal one — about ${ELABORATION_TARGET.min} to ${ELABORATION_TARGET.max} words (roughly a minute spoken). Spend the extra words on NEW specifics: the steps you took, the tools and decisions, who was involved, and the result. Use what the evidence or the conversation supports; where it has nothing more, explain how you do it rather than invent events. Never restate a sentence already said. Hard ceiling: ${ELABORATION_TARGET.ceiling} words.`;
 
 /**
  * The adaptive per-turn LENGTH directive as a bare line ('' when the plan's
@@ -2316,7 +2321,19 @@ const spokenFullDirective = (): string =>
  * contract's own 60-word target (median 155, p90 310) because no per-turn
  * length line was delivered at all on V3-owned turns.
  */
-export const renderLengthDirectiveForPlan = (plan: AnswerPlan): string => {
+export const renderLengthDirectiveForPlan = (
+  plan: AnswerPlan,
+  /** What the interviewer said most recently, when the plan's question may be only part of it. */
+  recentAsk = '',
+): string => {
+  // A heard ask for more detail gets a longer spoken answer, even when it also
+  // set the 'detailed' style below. Typed chat keeps its uncapped detailed form.
+  if ((plan.source === 'what_to_answer' || plan.source === 'transcript')
+    && (!plan.answerStyle || plan.answerStyle === 'default' || plan.answerStyle === 'detailed')
+    && !isCodingAnswerType(plan.answerType) && !isStructuredAnswerType(plan.answerType)
+    && (isElaborationRequest(plan.question) || isElaborationRequest(recentAsk))) {
+    return elaborationDirective();
+  }
   // Explicit styles get no line — including the auto-detected `star` style
   // ("tell me about a time…"), deliberately. Measured 2026-09-29 on the exact
   // captured prompts (5 story questions × 5 seeds, no résumé): ANY length line
@@ -2338,7 +2355,7 @@ export const renderLengthDirectiveForPlan = (plan: AnswerPlan): string => {
   if (tier === 'STRUCTURED_FULL') return '';
   if (tier === 'SPOKEN_FULL') {
     // A fuller spoken answer (STAR story, multi-part, pressured negotiation)
-    // has its own budget — SPOKEN_FULL_PROMPT_MAX_WORDS (~45s), below the
+    // has its own budget — SPOKEN_FULL_PROMPT_MAX_WORDS (about a minute), below the
     // 180-word telemetry ceiling. Cap-first framing chosen by paired live A/B
     // (155w -> 131w on the equivalent outer-cap test).
     return spokenFullDirective();

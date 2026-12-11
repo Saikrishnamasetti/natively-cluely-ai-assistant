@@ -6,6 +6,7 @@ import type { SessionWriteDecision } from './llm/FinalAnswerGenerationPolicy';
 import { LiveHelperLLM, LIVE_HELPER_EMPTY, LIVE_HELPER_WINDOW_SECONDS, catchUpWindowSeconds, liveHelperDisplayKind, type LiveHelperAction } from './llm/liveHelpers';
 import { repairCapReached, endsInsideFence, looksCutOff } from './llm/repairCap';
 import { EventEmitter } from 'events';
+import { readAloudEcho } from './audio/tts/readAloudEchoGuard';
 import { LLMHelper } from './LLMHelper';
 import { SessionTracker, TranscriptSegment, SuggestionTrigger, ContextItem } from './SessionTracker';
 import {
@@ -392,6 +393,12 @@ export class IntelligenceEngine extends EventEmitter {
         isSuperseded: () => boolean;
         trace: PiLatencyTrace;
     }): Promise<string> {
+        // Read-aloud is already saying the streamed answer: an edit now would
+        // show one answer and speak another, 3.5 s later.
+        if (readAloudEcho.speaking()) {
+            console.log('[ClaimVerifier] hotkey skipped: read-aloud is reading the answer');
+            return opts.answer;
+        }
         const cv = require('./llm/claimVerifier') as typeof import('./llm/claimVerifier');
         const kind = cv.claimVerifierKind({ modeId: opts.modeId, question: opts.question, draft: opts.answer, surface: 'spoken' });
         if (!kind || !opts.modeId) return opts.answer;
@@ -4124,7 +4131,8 @@ export class IntelligenceEngine extends EventEmitter {
                         defaultLengthDirective: (() => {
                             try {
                                 const { renderLengthDirectiveForPlan } = require('./llm/AnswerPlanner') as typeof import('./llm/AnswerPlanner');
-                                return renderLengthDirectiveForPlan(answerPlan) || undefined;
+                                // The interviewer's latest line too: "give me more detail" is often a line before the question the plan picked.
+                                return renderLengthDirectiveForPlan(answerPlan, question ? '' : `${lastInterviewerTurn ?? ''} ${extractedQuestion?.latestQuestion ?? ''}`) || undefined;
                             } catch { return undefined; /* length directive is best-effort */ }
                         })(),
                         // The diagram turn's note and the design on the table

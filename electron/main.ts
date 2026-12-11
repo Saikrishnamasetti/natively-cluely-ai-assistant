@@ -29,6 +29,7 @@ import { resolveDebugLogPath } from "./utils/debugLogPath.mjs"
 import { MeetingLifecycleQueue, type MeetingLifecycleState } from "./audio/meetingLifecycleQueue"
 import { systemAudioGrant, systemAudioRecordingBlocked, zeroFillMeansScreenRecordingLost, zeroFillMeansSystemAudioRecordingDenied } from "./audio/systemAudioPermission"
 import { defaultInputDecision } from "./audio/defaultInputFollow"
+import { readAloudEcho } from "./audio/tts/readAloudEchoGuard"
 import { autoUpdater } from "electron-updater"
 import { summarizeUpdateDownload } from "./update/updateDownloadSummary"
 
@@ -2273,6 +2274,7 @@ export class AppState {
           actionId === 'chat:codeHint' ||
           actionId === 'chat:brainstorm' ||
           actionId === 'chat:acceptSuggestion' ||
+          actionId === 'chat:pauseReadAloud' ||
           actionId === 'chat:dynamicAction4' ||
           actionId === 'chat:scrollUp' ||
           actionId === 'chat:scrollDown' ||
@@ -2287,6 +2289,7 @@ export class AppState {
             'chat:codeHint': 'codeHint',
             'chat:brainstorm': 'brainstorm',
             'chat:acceptSuggestion': 'acceptSuggestion',
+            'chat:pauseReadAloud': 'pauseReadAloud',
             'chat:dynamicAction4': 'dynamicAction4',
             'chat:scrollUp': 'scrollUp',
             'chat:scrollDown': 'scrollDown',
@@ -4147,6 +4150,17 @@ export class AppState {
       if (this.isMeetingActive) this.meetingAutoStop.noteTranscript(speaker, segment.text, segment.isFinal);
       // Any text proves the connection works: closes an open outage (sttGapRecovery.ts).
       this.sttGap.onTranscript(gapSource, segment.text, segment.isFinal);
+      // Read-aloud played back through meeting-audio capture is not the
+      // interviewer (src/lib/readAloudEcho.mjs); words the interviewer said in
+      // the same segment are kept. Interviewer channel only: the user reading
+      // an answer aloud into the mic is real speech.
+      if (speaker === 'interviewer') {
+        const heard = readAloudEcho.withoutEcho(segment.text);
+        if (heard !== segment.text) {
+          if (!heard) return;
+          segment = { ...segment, text: heard };
+        }
+      }
 
       this.intelligenceManager.handleTranscript({
         speaker: speaker,
@@ -11552,6 +11566,8 @@ if (process.env.THINKING_MATRIX === '1') {
     // The local MCP server: drop its connections and stop listening. Its server is
     // unref'd, so even an unfinished close never holds the quit on either system.
     try { require('./services/outputs/outputsIpc').stopMcpServerOnQuit(); } catch { /* never blocks a quit */ }
+    // Read-aloud's Natural voice runs in a utilityProcess; like the extensions above, a live one holds the quit.
+    try { require('./audio/tts/ttsIpc').stopTtsOnQuit(); } catch { /* never blocks a quit */ }
     appState.stopNativeOomTraceSampling();
     nativeOomTrace.stop('will-quit');
     stopAppManagedHindsight('will-quit');

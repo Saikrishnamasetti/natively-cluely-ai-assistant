@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createChunker, cleanForSpeech, CODE_NOTICE, SOFT_CAP } from '../readAloudChunker.mjs';
+import { createChunker, cleanForSpeech, CODE_NOTICE, SOFT_CAP, EARLY_CHARS } from '../readAloudChunker.mjs';
 
 const run = (tokens) => {
     const c = createChunker();
@@ -51,7 +51,9 @@ test('cuts long runs without punctuation at the soft cap on a space', () => {
     const out = run([words]);
     assert.ok(out.length >= 2);
     for (const s of out) assert.ok(s.length <= SOFT_CAP);
-    assert.equal(out.join(' '), words);
+    // The early first chunk is cut between words and carries a comma; the rest is untouched.
+    assert.match(out[0], /,$/);
+    assert.equal(out.join(' ').replace(',', ''), words);
 });
 
 test('nothing after flush', () => {
@@ -59,4 +61,104 @@ test('nothing after flush', () => {
     c.push('Hello.');
     c.flush();
     assert.deepEqual(c.push(' More.'), []);
+});
+
+// ── Early first chunk (2026-11-10): speech starts before the first sentence ends ──
+
+/** Feeds `text` in 4-char tokens; returns what came out of the first push that produced anything. */
+const firstOut = (text) => {
+    const c = createChunker();
+    for (let i = 0; i < text.length; i += 4) {
+        const out = c.push(text.slice(i, i + 4));
+        if (out.length) return out[0];
+    }
+    return c.flush()[0];
+};
+
+test('first chunk flushes at a comma once it has four words', () => {
+    assert.equal(firstOut('In my last role, I led the migration to event-driven services.'), 'In my last role,');
+});
+
+test('a comma further than EARLY_CHARS away is not waited for: the cut between words gets a comma', () => {
+    // 2026-11-25: 4 words / 32 chars (was 6 / 60). With the Natural voice in Electron at
+    // 150 chars/s, first token to audio went from 637 ms to 408 ms median.
+    assert.equal(
+        firstOut('In my last role at a fintech startup, I led the migration to event-driven services.'),
+        'In my last role at a fintech,',
+    );
+});
+
+test('a short opener before a comma waits for more words', () => {
+    // "Sure," and "Great question:" are too short to stand alone.
+    assert.equal(firstOut('Sure, I would start by clarifying the requirements. Then'), 'Sure, I would start,');
+});
+
+test('first chunk flushes at a word boundary once EARLY_CHARS arrive with no break', () => {
+    const text = 'The approach I would take here is to build an inverted index over every document we ingest';
+    const out = firstOut(text);
+    assert.match(out, /,$/, 'a cut between words carries a comma (continuing intonation)');
+    const words = out.slice(0, -1);
+    assert.ok(words.length <= EARLY_CHARS, out);
+    assert.ok(text.startsWith(words));
+    assert.ok(words.split(' ').length >= 3);
+});
+
+test('the early cut does not end on "the", "is", "was"…', () => {
+    assert.equal(firstOut('Honestly, the hardest part was not the technology; it was the people.'), 'Honestly, the hardest part,');
+    assert.equal(firstOut('The brute-force approach is O(n^2), because for every element we scan.'), 'The brute-force approach,');
+});
+
+test('a short sentence that arrives whole is not cut', () => {
+    assert.deepEqual(run(['We moved the whole stack to Kubernetes.']), ['We moved the whole stack to Kubernetes.']);
+});
+
+test('only the first chunk is early; later ones wait for the sentence', () => {
+    const out = run(['In my last role at a fintech startup, I led the migration, and then, after that, we scaled it.']);
+    assert.deepEqual(out, ['In my last role at a fintech startup,', 'I led the migration, and then, after that, we scaled it.']);
+});
+
+test('no early cut inside parentheses, a link, bold or code', () => {
+    assert.equal(
+        firstOut('The brute-force approach is O(n log n, roughly) in the worst case. Then'),
+        'The brute-force approach,', // before the paren, never at the comma inside it
+    );
+    assert.equal(
+        firstOut('I would read **the official guide, then the RFC** before coding anything. Then'),
+        'I would read,', // before the bold, never at the comma inside it
+    );
+    assert.equal(
+        firstOut('See [the design doc, section two](https://x.y/a,b) for the full write-up here. Then'),
+        'See the design doc, section two for the full write-up here.', // "See" alone is too short; the link stays whole
+    );
+});
+
+test('a 1,000-style number is not a clause break', () => {
+    assert.equal(firstOut('We served about 1,000 requests per second at peak load. Then'), 'We served about 1,000 requests,');
+});
+
+test('a dash is a clause break for the first chunk', () => {
+    assert.equal(firstOut('Honestly, the hard part — it was the people, not the tech.'), 'Honestly, the hard part —');
+});
+
+test('a bullet "* " does not count as open emphasis', () => {
+    assert.equal(firstOut('* First, we profiled the hot path in production, then we fixed it.'), 'First, we profiled the hot,');
+});
+
+test('code first: the code notice is the first chunk and nothing after it is early', () => {
+    assert.deepEqual(run(['```js\nx()\n```\nAfter that, we shipped it to the whole team, and it held.']), [CODE_NOTICE, 'After that, we shipped it to the whole team, and it held.']);
+});
+
+test('e.g. / i.e. / vs. do not end a sentence', () => {
+    // "Sure." takes the early first chunk, so the rest is split by sentence only.
+    assert.deepEqual(run(['Sure. Use a cache, e.g. Redis, in front. Then i.e. warm it. SQL vs. NoSQL matters.']), [
+        'Sure.',
+        'Use a cache, e.g. Redis, in front.',
+        'Then i.e. warm it.',
+        'SQL vs. NoSQL matters.',
+    ]);
+});
+
+test('money is not stripped as inline math, but math still is', () => {
+    assert.equal(cleanForSpeech('It saved $2M in year one and $3M in year two.'), 'It saved $2M in year one and $3M in year two.');
+    assert.equal(cleanForSpeech('The bound is $O(n)$ here.'), 'The bound is O(n) here.');
 });

@@ -1383,6 +1383,24 @@ export function refinementNotice(resolvedQuestion: string, conversation: string 
   return `${head}\nGive a DIFFERENT one that applies the change they asked for: do not reuse the sentences or the angle of the last reply. Output only the new reply.`;
 }
 
+/**
+ * Earlier answers in the same meeting (2026-12-10 interview). Asked follow-ups on one topic,
+ * the hotkey answers reopened with the same résumé lines — "assigned remediation work,
+ * reviewed the quality of their findings, and reported progress to management and client
+ * stakeholders" six times in ten minutes, one patching example seven times — until the
+ * interviewer called the answers conceptual. Every earlier answer was in the conversation
+ * block, labelled for resolving references only; nothing said the interviewer had heard them.
+ * Heard questions only: the user reads these answers out.
+ */
+export function repeatGuardNotice(conversation: string | undefined, heard: boolean): string {
+  if (!heard || !previousAssistantReply(conversation)) return '';
+  return '# Do not repeat earlier answers\nThe Assistant lines above were read out to the interviewer, who has already heard them. '
+    + 'Do not reuse their sentences or stock phrases. Do not retell an example or a role summary already given unless this question '
+    + 'asks about that very thing, and then add to it rather than repeat it. When the question returns to a topic or asks for more, '
+    + 'say what has not been said yet: a different example, the specific steps, tools, people, decisions or the result. '
+    + 'A fact may come up again; its earlier wording may not.';
+}
+
 /** The user's OWN spoken line was chosen as the question (they asked after the
  *  other party did): their "I" and "we" are the user's side. */
 export const USER_SPOKEN_QUESTION_PERSPECTIVE = '\n(Said aloud by the user in the meeting: "I", "we" and "our" mean the user and their side.)';
@@ -1598,6 +1616,7 @@ export function composePrompt(input: ComposeInput): ComposedPrompt {
     push('personal_commitment', personalCommitmentNotice(d.resolvedQuestion, policy.id, Boolean(input.heardQuestion))),
     push('calculation', calculationNotice(d.resolvedQuestion, input.conversationSummary, packed.evidenceBlock)),
     push('refinement', refinementNotice(d.resolvedQuestion, input.conversationSummary, input.heardQuestion === true)),
+    push('repeat_guard', repeatGuardNotice(input.conversationSummary, input.heardQuestion === true)),
     // Steps or a counted set: the numbered-list rule lives in the system prompt,
     // which the sections above outrank — see isEnumerableAsk. Format, not
     // length, so it rides even when the user set a length. Coding turns keep

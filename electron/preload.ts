@@ -3,6 +3,7 @@ import type { SkillUploadPayload } from './services/skills/SkillValidator';
 import type { NativelyUsageResponse, NativelyPlansResponse } from '../src/types/nativelyUsage';
 import type { MeetingOutputsApi } from '../src/types/meetingOutputs';
 import type { ConnectorsApi } from '../src/types/connectors';
+import type { TtsApi } from '../src/types/tts';
 import { PAGE_CAPTURE_FALLBACK_CHANNEL, PAGE_CAPTURE_STARTED_CHANNEL, type PageCaptureFallbackNotice } from './services/pageCaptureFallback';
 import type { CalendarSourceId as CalendarSourceIdInfo, CalendarSourceStatus as CalendarSourceStatusInfo } from './services/calendar/providers/types';
 
@@ -601,6 +602,8 @@ interface ElectronAPI {
   /** Meeting outputs: export, Slack, Notion, CRM notes, the local MCP server, follow-up style (services/outputs). */
   meetingOutputs: MeetingOutputsApi;
   connectors: ConnectorsApi;
+  /** Read-aloud's Natural voice (audio/tts). */
+  tts: TtsApi;
   /** The main process asks this window to draw a diagram for the phone. */
   onDiagramRenderRequest: (callback: (request: { requestId: string; key: string; source: string }) => void) => () => void;
   sendDiagramRenderResult: (result: { requestId: string; key: string; ok: boolean; svg?: string }) => void;
@@ -2017,9 +2020,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   userBioGet: () => ipcRenderer.invoke('user-bio-get'),
   userBioSet: (bio: string) => ipcRenderer.invoke('user-bio-set', bio),
   sessionContextGet: () => ipcRenderer.invoke('session-context:get'),
-  sessionContextUpload: (kind: 'resume' | 'jd') => ipcRenderer.invoke('session-context:upload', kind),
-  sessionContextSetText: (kind: 'resume' | 'jd', text: string) => ipcRenderer.invoke('session-context:set-text', kind, text),
-  sessionContextClear: (kind: 'resume' | 'jd') => ipcRenderer.invoke('session-context:clear', kind),
+  sessionContextUpload: (kind: 'resume' | 'jd' | 'answers') => ipcRenderer.invoke('session-context:upload', kind),
+  sessionContextSetText: (kind: 'resume' | 'jd' | 'answers', text: string) => ipcRenderer.invoke('session-context:set-text', kind, text),
+  sessionContextClear: (kind: 'resume' | 'jd' | 'answers') => ipcRenderer.invoke('session-context:clear', kind),
   sessionContextSetEnabled: (enabled: boolean) => ipcRenderer.invoke('session-context:set-enabled', enabled),
   liveNotesShortenLine: (line: string) => ipcRenderer.invoke('live-notes:shorten-line', line),
   liveNotesAttachImage: () => ipcRenderer.invoke('live-notes:attach-image'),
@@ -2377,6 +2380,22 @@ contextBridge.exposeInMainWorld('electronAPI', {
     setGmailBriefsEnabled: (enabled) => ipcRenderer.invoke('connectors:gmail-set-briefs', enabled),
     sendGmailFollowUp: (input) => ipcRenderer.invoke('connectors:gmail-send-followup', input),
   } satisfies ConnectorsApi,
+  tts: {
+    getStatus: () => ipcRenderer.invoke('tts:status'),
+    downloadVoice: () => ipcRenderer.invoke('tts:download'),
+    onDownloadProgress: (callback) => {
+      const listener = (_e: any, fraction: number) => callback(fraction);
+      ipcRenderer.on('tts:download-progress', listener);
+      return () => ipcRenderer.removeListener('tts:download-progress', listener);
+    },
+    chooseFolder: () => ipcRenderer.invoke('tts:choose-folder'),
+    start: () => ipcRenderer.invoke('tts:start'),
+    stop: () => ipcRenderer.invoke('tts:stop'),
+    synthesize: (text, speed) => ipcRenderer.invoke('tts:synthesize', text, speed),
+    cancel: () => ipcRenderer.invoke('tts:cancel'),
+    noteSpoken: (text) => ipcRenderer.invoke('tts:spoken', text),
+    noteVoice: (state) => ipcRenderer.invoke('tts:voice', state),
+  } satisfies TtsApi,
   onDiagramRenderRequest: (callback: (request: { requestId: string; key: string; source: string }) => void) => {
     const subscription = (_e: any, request: any) => callback(request);
     ipcRenderer.on('diagram:render-request', subscription);

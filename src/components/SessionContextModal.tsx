@@ -6,11 +6,18 @@
 // Intelligence. Text is extracted on this machine.
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Briefcase, Check, ClipboardPaste, FileText, Upload, X } from 'lucide-react';
+import { Briefcase, Check, ClipboardPaste, FileText, MessageSquareQuote, Upload, X } from 'lucide-react';
 import { useT } from '../i18n';
-import type { SessionContextInfo, SessionContextResult } from '../types/electron';
+import type { SessionContextInfo, SessionContextKind as Kind, SessionContextResult } from '../types/electron';
 
-type Kind = 'resume' | 'jd';
+const KINDS: readonly Kind[] = ['resume', 'answers', 'jd'];
+const TITLE: Record<Kind, string> = { resume: 'Resume', jd: 'Job description', answers: 'Prepared answers' };
+const ICON: Record<Kind, typeof FileText> = { resume: FileText, jd: Briefcase, answers: MessageSquareQuote };
+const PLACEHOLDER: Record<Kind, string> = {
+    resume: 'Paste your resume here…',
+    jd: 'Paste the job description here…',
+    answers: 'Write the answers you want to give, in your own words. For example:\n\nQ: Tell me about yourself\nA: I’ve spent the last few years…\n\nQ: Why are you leaving your current job?\nA: …',
+};
 
 interface Props {
     open: boolean;
@@ -35,8 +42,8 @@ const SlotCard: React.FC<{
     const [draft, setDraft] = useState(slot.text);
     useEffect(() => { if (!pasting) setDraft(slot.text); }, [slot.text, pasting]);
 
-    const title = kind === 'resume' ? t('Resume') : t('Job description');
-    const Icon = kind === 'resume' ? FileText : Briefcase;
+    const title = t(TITLE[kind]);
+    const Icon = ICON[kind];
     const loaded = slot.chars > 0;
 
     return (
@@ -91,9 +98,7 @@ const SlotCard: React.FC<{
                         value={draft}
                         maxLength={limit}
                         onChange={(e) => setDraft(e.target.value.slice(0, limit))}
-                        placeholder={kind === 'resume'
-                            ? t('Paste your resume here…')
-                            : t('Paste the job description here…')}
+                        placeholder={t(PLACEHOLDER[kind])}
                         className="block w-full h-40 resize-y rounded-lg bg-bg-elevated border border-border-subtle px-3 py-2 text-xs leading-relaxed text-text-primary placeholder:text-text-tertiary focus:outline-none focus:border-accent-primary/60"
                     />
                     <div className="flex items-center justify-between mt-1.5">
@@ -118,7 +123,7 @@ export const SessionContextModal: React.FC<Props> = ({ open, onClose, onChange }
     const t = useT();
     const [info, setInfo] = useState<SessionContextInfo | null>(null);
     const [busy, setBusy] = useState<Kind | 'toggle' | null>(null);
-    const [errors, setErrors] = useState<Record<Kind, string | null>>({ resume: null, jd: null });
+    const [errors, setErrors] = useState<Record<Kind, string | null>>({ resume: null, jd: null, answers: null });
     const live = useRef(true);
     const onChangeRef = useRef(onChange);
     onChangeRef.current = onChange;
@@ -178,7 +183,7 @@ export const SessionContextModal: React.FC<Props> = ({ open, onClose, onChange }
                     <div>
                         <h2 className="text-base font-semibold text-text-primary">{t('Resume & job description')}</h2>
                         <p className="text-xs text-text-secondary mt-1 leading-relaxed">
-                            {t('Answers are written from your resume and tailored to the job. Kept on this device and used in every session until you change it.')}
+                            {t('Answers are written from your resume and your prepared answers, and tailored to the job. Kept on this device and used in every session until you change it.')}
                         </p>
                     </div>
                     <button onClick={onClose} aria-label={t('Close')} className="p-1 rounded-md text-text-tertiary hover:text-text-primary">
@@ -191,7 +196,7 @@ export const SessionContextModal: React.FC<Props> = ({ open, onClose, onChange }
                 ) : (
                     <>
                         <div className="flex flex-col gap-3 mt-4">
-                            {(['resume', 'jd'] as const).map((kind) => (
+                            {KINDS.map((kind) => (
                                 <SlotCard
                                     key={kind}
                                     kind={kind}

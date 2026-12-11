@@ -2865,6 +2865,11 @@ export class WindowHelper {
         else this.launcherWindow.show();
         if (!inactive) this.launcherWindow.focus();
       }
+      // Windows: showInactive() puts the launcher back in the z-order slot it
+      // had when hidden, behind the app the user has been in since, so Cmd/Ctrl+B
+      // "opened" it out of sight. moveTop raises it without taking focus
+      // (measured 2026-12-03 against a foreground window). macOS is unchanged.
+      if (inactive && process.platform === 'win32') this.launcherWindow.moveTop();
       this.lastLauncherShowInactive = requestedInactive;
       this.isWindowVisible = true;
     }

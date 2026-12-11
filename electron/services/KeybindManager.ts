@@ -48,6 +48,12 @@ export const DEFAULT_KEYBINDS: KeybindConfig[] = [
     // meeting (a no-activate panel), so an in-page key (the old Tab) never
     // reached it while Zoom or Meet had focus.
     { id: 'chat:acceptSuggestion', label: 'Use Suggestion', accelerator: 'CommandOrControl+8', isGlobal: true, defaultAccelerator: 'CommandOrControl+8' },
+    // Pauses read-aloud mid-answer and resumes it; the next answer (Cmd/Ctrl+1) clears the pause. Global
+    // like the rest, as the overlay never has focus in a meeting. The key left of 1, for the left hand
+    // alone: Control, not CommandOrControl, because Cmd+` is macOS's own "next window" shortcut. Not in
+    // the Windows stealth-hook chord table (winChord.ts handles A-Z/0-9/Enter/Space/arrows), so it relies
+    // on RegisterHotKey alone. Renamed from chat:stopReadAloud (Ctrl+9), so a saved Ctrl+9 is dropped.
+    { id: 'chat:pauseReadAloud', label: 'Pause / Resume Reading Aloud', accelerator: 'Control+`', isGlobal: true, defaultAccelerator: 'Control+`' },
     // Scroll shortcuts are global so they work in stealth mode without the user
     // having to click the Natively window first (regression fix for issue #233).
     // Each press kicks an inertial scroll loop in the renderer: a single tap

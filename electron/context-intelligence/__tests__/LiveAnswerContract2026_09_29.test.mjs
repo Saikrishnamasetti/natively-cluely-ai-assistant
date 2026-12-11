@@ -351,9 +351,9 @@ describe('Prompt System v2 carries the same contract', () => {
     assert.match(p, /A request for steps or a set \("walk me through the steps", "three reasons"\) is the exception: use the numbered list/);
   });
 
-  test('a normal live answer targets ~30 seconds', () => {
+  test('a normal live answer targets ~40 seconds (raised 2026-12-10: answers read as too short)', () => {
     const p = v2.buildSystemPromptV2({ mode: 'general', action: 'what_to_say', tier: 'cloud' });
-    assert.match(p, /a normal live answer is 40 to 80 words, about 30 seconds spoken/);
+    assert.match(p, /a normal live answer is 70 to 100 words, about 40 seconds spoken/);
     assert.doesNotMatch(p, /80 to 160 words/);
   });
 });

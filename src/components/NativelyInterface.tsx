@@ -453,6 +453,7 @@ import { LastTimeRecapBanner, useLastTimeRecap } from './overlay/LastTimeRecapNo
 import type { LiveHelperAction } from '../types/assist';
 import { useMeetingMute } from './overlay/useMeetingMute';
 import { useReadAloud } from './overlay/useReadAloud';
+import { ReadAloudPanel } from './overlay/ReadAloudPanel';
 
 // PERF: hoisted plugin arrays. ReactMarkdown receives `remarkPlugins` and
 // `rehypePlugins` as new array literals if defined inline at the call site —
@@ -2187,6 +2188,7 @@ const NativelyInterface: React.FC<NativelyInterfaceProps> = ({
   });
   // Read-aloud of streamed answers (speaker toggle in the input row).
   const readAloud = useReadAloud();
+  const [showReadAloudPanel, setShowReadAloudPanel] = useState(false);
   const readAloudRef = useRef(readAloud);
   readAloudRef.current = readAloud;
 
@@ -10805,6 +10807,7 @@ Provide only the answer, nothing else.`;
       else if (action === 'clarify') handlers.handleClarify();
       else if (action === 'codeHint') handlers.handleCodeHint();
       else if (action === 'brainstorm') handlers.handleBrainstorm();
+      else if (action === 'pauseReadAloud') readAloudRef.current.togglePause();
       else if (action === 'scrollUp') inertialScrollRef.current?.kick('vert', -1);
       else if (action === 'scrollDown') inertialScrollRef.current?.kick('vert', 1);
       else if (action === 'scrollLeft') inertialScrollRef.current?.kick('horiz', -1);
@@ -12721,20 +12724,30 @@ Provide only the answer, nothing else.`;
 
                     {/* Read aloud: speak answers as they stream, with the OS voices. */}
                     {readAloud.supported && (
-                      <div className="relative">
+                      <div className="relative flex items-center">
                         <button
                           onClick={() => readAloud.setEnabled(!readAloud.enabled)}
                           data-state={readAloud.enabled ? 'on' : undefined}
                           aria-label={t('Read answers aloud')}
                           aria-pressed={readAloud.enabled}
                           title={readAloud.enabled
-                            ? t('Read aloud is on. Use headphones so the voice isn\'t transcribed.')
+                            ? `${t('Read aloud is on. Use headphones so the voice isn\'t transcribed.')} ${t('Pause or resume reading')}: ${(shortcuts.pauseReadAloud ?? []).join('+')}`
                             : t('Read answers aloud')}
                           className="w-7 h-7 rounded-[9px] flex items-center justify-center interaction-base interaction-press overlay-bare-icon"
                         >
                           {readAloud.enabled
                             ? <Volume2 className="w-3.5 h-3.5" />
                             : <VolumeX className="w-3.5 h-3.5" />}
+                        </button>
+                        {/* No title: a native tooltip window escapes content protection. */}
+                        <button
+                          onClick={() => setShowReadAloudPanel((v) => !v)}
+                          data-state={showReadAloudPanel ? 'open' : undefined}
+                          aria-label={t('Read-aloud voice and speed')}
+                          aria-expanded={showReadAloudPanel}
+                          className="w-4 h-7 rounded-[7px] flex items-center justify-center interaction-base interaction-press overlay-bare-icon"
+                        >
+                          <ChevronDown className={`w-3 h-3 transition-transform ${showReadAloudPanel ? 'rotate-180' : ''}`} />
                         </button>
                       </div>
                     )}
@@ -12772,6 +12785,7 @@ Provide only the answer, nothing else.`;
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
+                {readAloud.supported && showReadAloudPanel && <ReadAloudPanel readAloud={readAloud} t={t} />}
               </div>
 
               {/* Resize handles. EAST-side only — see handleResizePointerDown

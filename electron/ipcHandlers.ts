@@ -51,6 +51,8 @@ import { resolveDiagramTurn, v3DiagramTurn, withDiagramContract, withDiagramTurn
 import { registerDiagramIpc, broadcastDiagramsEnabled } from './services/diagram/diagramIpc';
 import { registerAssistIpc } from './services/assist/assistIpc';
 import { registerOutputsIpc } from './services/outputs/outputsIpc';
+import { registerTtsIpc } from './audio/tts/ttsIpc';
+import { readAloudEcho } from './audio/tts/readAloudEchoGuard';
 import { registerOrganiseIpc, reindexOrganisePeople, organiseFolderMeetingIds, organiseScopeMeetingIds } from './services/organise/organiseIpc';
 import { isBareCodeRequest, looksLikeCodingAnswer, buildPriorCodingContextBlock as buildPriorCodingBlockForV3 } from './llm/codingFollowup';
 import { planAnswer, formatAnswerPlanForPrompt, isCodingAnswerType, validateAnswerStructure, validateProfileOutput, validateProfileEvidence, buildProfileRepairInstruction, raceStreamWithDeadline, firstUsefulDeadlineMs, totalHardTimeoutMs, repairDeadlineMs, LIVE_LOCAL_FIRST_USEFUL_TIMEOUT_MS, CODING_REGEN_ABORT_CHARS, isStealthEvasionQuestion, stripProfileTokensFromCoding, isBareFollowUp, isRefinementFollowUp, buildContextFreeClarification, sanitizeCandidateAnswer, acceptRepairedAnswer, CANDIDATE_VOICE_ANSWER_TYPES, detectAssistantVoiceMisfire, ASSISTANT_VOICE_ANSWER_TYPES, piTelemetry, classifyProviderError, detectExplicitCodingContract, isCodingContinuation, buildPriorCodingContextBlock, buildCodingContractPrompt, explicitContractProducesCode, CODING_VERIFICATION_INSTRUCTION, humanizeDirectiveFor, detectCorporateFiller, humanizeForAnswerType, applySpeakabilityBudget, compressTechnicalConcept, checkCodeCompleteness, varySpokenOpening, type ExplicitCodingContract, type AnswerType } from './llm';
@@ -346,6 +348,8 @@ export function initializeIpcHandlers(appState: AppState): void {
   registerDiagramIpc(appState, safeHandle);
   // Meeting outputs: export, Slack, Notion, CRM notes, the local MCP server, follow-up style.
   registerOutputsIpc(appState, safeHandle);
+  // Read-aloud's Natural voice: download, its process, and speech synthesis.
+  registerTtsIpc(safeHandle);
 
   // Folders, tags, People and Companies (services/organise). One module.
   registerOrganiseIpc(appState, safeHandle);
@@ -2740,8 +2744,10 @@ export function initializeIpcHandlers(appState: AppState): void {
             // on a screenshot turn: the edit would not see what the answer saw.
             // Not on a turn that carries a visual contract either (same reason
             // as the hotkey pass: one provider call, the answer kept as written).
+            // Not while read-aloud is reading the row: it would speak one answer and show another.
             if (v3Stream.outcome.truncated !== true && finalText.trim() && !(imagePaths?.length)
                 && !manualDiagramTurn?.signals
+                && !readAloudEcho.speaking()
                 && process.env.NATIVELY_CLAIM_VERIFIER !== '0') {
               try {
                 const cv = require('./llm/claimVerifier') as typeof import('./llm/claimVerifier');
@@ -14213,7 +14219,8 @@ export function initializeIpcHandlers(appState: AppState): void {
   // Session context (launcher "Resume & JD"): resume and job description text
   // added to every live answer's system prompt (services/SessionContext.ts).
   // Free: no Pro gate, no premium knowledge engine. Text is extracted locally.
-  const isSessionContextKind = (kind: unknown): kind is SessionContextKind => kind === 'resume' || kind === 'jd';
+  const isSessionContextKind = (kind: unknown): kind is SessionContextKind => kind === 'resume' || kind === 'jd' || kind === 'answers';
+  const SESSION_CONTEXT_FILE_LABEL: Record<SessionContextKind, string> = { resume: 'Resume', jd: 'Job description', answers: 'Prepared answers' };
   safeHandle('session-context:get', async () => describeSessionContext());
   safeHandle('session-context:upload', async (_, kind: unknown) => {
     if (!isSessionContextKind(kind)) return { success: false, error: 'invalid' };
@@ -14222,7 +14229,7 @@ export function initializeIpcHandlers(appState: AppState): void {
       const result: any = await dialog.showOpenDialog({
         properties: ['openFile'],
         filters: [
-          { name: kind === 'resume' ? 'Resume' : 'Job description', extensions: ['pdf', 'docx', 'txt', 'md'] },
+          { name: SESSION_CONTEXT_FILE_LABEL[kind], extensions: ['pdf', 'docx', 'txt', 'md'] },
           { name: 'Text, Documents & Code', extensions: [...SAFE_DOCUMENT_EXTENSIONS].map(extension => extension.slice(1)) },
         ],
       });

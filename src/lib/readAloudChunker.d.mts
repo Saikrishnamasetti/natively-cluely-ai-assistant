@@ -2,6 +2,8 @@
 // .mjs — keep this file in sync if its exports change.
 
 export const SOFT_CAP: number;
+export const EARLY_WORDS: number;
+export const EARLY_CHARS: number;
 export const CODE_NOTICE: string;
 
 export function cleanForSpeech(text: string): string;

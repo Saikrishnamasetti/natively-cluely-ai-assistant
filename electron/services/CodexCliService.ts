@@ -485,7 +485,7 @@ export class CodexCliService {
    *  - `stream: true` is mandatory for the streaming endpoint
    *  - `store: false` is mandatory — we don't want the response saved
    *    server-side, and prior server-side item IDs would 404 the request
-   *  - `service_tier` is "default" / "fast" / "flex" (or omitted)
+   *  - `service_tier` is "priority" (the "fast" setting) / "flex" (or omitted)
    *  - `include: ["reasoning.encrypted_content"]` is required for the
    *    backend to surface reasoning items (codex.md:457-460)
    *  - `prompt_cache_key` is a stable session id so the backend can
@@ -640,12 +640,18 @@ export class CodexCliService {
       }
     }
 
+    // Codex's "Fast" goes out as "priority" (its model catalog lists Fast as
+    // id "priority"; codex-rs ServiceTier::Fast.request_value()). The backend
+    // refuses the word "fast" itself: measured 2026-12-09 on a ChatGPT Plus
+    // account, gpt-6.2-sol answered "Unsupported service_tier: fast", while
+    // "priority" streamed ~1.45x faster (first word 0.66 s vs 0.92 s, median of 4).
+    const wireTier = options.serviceTier === 'fast' ? 'priority' : options.serviceTier;
     if (
-      options.serviceTier
-      && options.serviceTier !== 'default'
-      && !CodexCliService.rejectedServiceTiers.has(`${options.model}:${options.serviceTier}`)
+      wireTier
+      && wireTier !== 'default'
+      && !CodexCliService.rejectedServiceTiers.has(`${options.model}:${wireTier}`)
     ) {
-      body.service_tier = options.serviceTier;
+      body.service_tier = wireTier;
     }
 
     return body;

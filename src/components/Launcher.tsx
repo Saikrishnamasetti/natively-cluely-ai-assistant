@@ -176,7 +176,7 @@ const Launcher: React.FC<LauncherProps> = ({ request, onStartMeeting, onOpenSett
     useEffect(() => {
         void window.electronAPI?.sessionContextGet?.().then((r) => { if (r) setSessionContext(r); }).catch(() => {});
     }, []);
-    const sessionContextLoaded = Boolean(sessionContext?.enabled && (sessionContext.resume.chars > 0 || sessionContext.jd.chars > 0));
+    const sessionContextLoaded = Boolean(sessionContext?.enabled && (sessionContext.resume.chars > 0 || sessionContext.jd.chars > 0 || sessionContext.answers.chars > 0));
     useEffect(() => {
         let mounted = true;
         console.log("Launcher mounted");

@@ -114,6 +114,20 @@ describe('isUnsupportedServiceTierMessage', () => {
   });
 });
 
+describe('Codex Fast goes out as priority', () => {
+  // 2026-12-09, ChatGPT Plus: the backend refused "fast" ("Unsupported service_tier: fast")
+  // and accepted "priority", the id its model catalog lists for Fast; priority streamed faster.
+  test('the "fast" setting is sent as service_tier "priority"; flex and default are unchanged', async () => {
+    const bodies = stubFetch([() => sse(SSE_OK), () => sse(SSE_OK), () => sse(SSE_OK)]);
+    await collect({ model: 'tier-wire-a', serviceTier: 'fast' });
+    await collect({ model: 'tier-wire-a', serviceTier: 'flex' });
+    await collect({ model: 'tier-wire-a', serviceTier: 'default' });
+    assert.equal(bodies[0].service_tier, 'priority');
+    assert.equal(bodies[1].service_tier, 'flex');
+    assert.equal('service_tier' in bodies[2], false);
+  });
+});
+
 describe('Codex service tier refused', () => {
   test('a 400 refusal is answered by the same request without the tier, and the tier stays off for that model', async () => {
     const bodies = stubFetch([
@@ -123,7 +137,7 @@ describe('Codex service tier refused', () => {
     ]);
     assert.equal(await collect({ model: 'tier-test-a', serviceTier: 'fast' }), 'ok');
     assert.equal(bodies.length, 2);
-    assert.equal(bodies[0].service_tier, 'fast');
+    assert.equal(bodies[0].service_tier, 'priority');
     assert.equal('service_tier' in bodies[1], false, 'the retry must drop the refused tier');
     assert.equal(bodies[1].input[0].content[0].text, 'hi', 'and otherwise be the same request');
 
@@ -140,7 +154,7 @@ describe('Codex service tier refused', () => {
     ]);
     assert.equal(await collect({ model: 'tier-test-b', serviceTier: 'fast' }), 'ok');
     assert.equal(bodies.length, 2);
-    assert.equal(bodies[0].service_tier, 'fast');
+    assert.equal(bodies[0].service_tier, 'priority');
     assert.equal('service_tier' in bodies[1], false);
   });
 
@@ -154,7 +168,7 @@ describe('Codex service tier refused', () => {
     await collect({ model: 'tier-test-c', serviceTier: 'fast' });
     await collect({ model: 'tier-test-d', serviceTier: 'fast' });
     await collect({ model: 'tier-test-c', serviceTier: 'flex' });
-    assert.equal(bodies[2].service_tier, 'fast', 'a different model keeps the tier');
+    assert.equal(bodies[2].service_tier, 'priority', 'a different model keeps the tier');
     assert.equal(bodies[3].service_tier, 'flex', 'a different tier on the refusing model is still tried');
   });
 

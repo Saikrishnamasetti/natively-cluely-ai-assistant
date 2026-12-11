@@ -147,6 +147,11 @@ const buildOptions = {
     // keeps the same runtime lookup: sharp and @img/** are shipped in
     // node_modules and listed in build.asarUnpack.
     'sharp',
+    // Read-aloud's Natural voice (audio/tts/piperWorker). sherpa-onnx-node
+    // requires its per-platform `.node` addon through static paths, which esbuild
+    // cannot bundle; kept in node_modules and listed in build.asarUnpack, its
+    // DLLs/dylibs sit beside the addon, which loads them from there.
+    'sherpa-onnx-node',
   ],
   sourcemap: true,
   jsx: 'automatic',

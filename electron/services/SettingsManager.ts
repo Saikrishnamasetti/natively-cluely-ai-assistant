@@ -13,6 +13,8 @@ export interface AppSettings {
     // In the future, other non-secret data like 'language' or 'theme'
     // can be moved here from CredentialsManager to allow early boot access.
     isUndetectable?: boolean;
+    /** Folder read-aloud's Natural voice is saved in (audio/tts). Unset = <userData>/tts-voices. */
+    ttsVoiceDir?: string;
     disguiseMode?: 'terminal' | 'settings' | 'activity' | 'none';
     verboseLogging?: boolean;
     // Windows only, default on (explicit false opts out). A WH_KEYBOARD_LL hook
@@ -199,6 +201,9 @@ export interface AppSettings {
     sessionResumeFileName?: string;
     sessionJdText?: string;
     sessionJdFileName?: string;
+    /** The user's own prepared answers (the third "Resume & JD" box). */
+    sessionAnswersText?: string;
+    sessionAnswersFileName?: string;
     sessionContextEnabled?: boolean;
     // Phase 6 — TelemetryService toggle. Defaults to true (local-only JSONL).
     // When false, no telemetry is written to disk and no sinks fire.

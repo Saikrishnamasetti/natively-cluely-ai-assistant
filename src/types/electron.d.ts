@@ -103,11 +103,13 @@ export type DirectAssistEvent =
 
 /** Mirrors electron/llm/visionResolver.ts VisionModelState (the renderer never imports from electron/*). */
 /** Session context (launcher "Resume & JD"), as main describes it. */
+export type SessionContextKind = 'resume' | 'jd' | 'answers'
 export interface SessionContextInfo {
   enabled: boolean
   resume: { fileName: string; chars: number; text: string }
   jd: { fileName: string; chars: number; text: string }
-  limits: { resume: number; jd: number }
+  answers: { fileName: string; chars: number; text: string }
+  limits: Record<SessionContextKind, number>
 }
 
 export type SessionContextResult =
@@ -183,9 +185,9 @@ export interface ElectronAPI {
   userBioSet?: (bio: string) => Promise<{ success: boolean; bio?: string; error?: string }>
   // Session context (launcher "Resume & JD"): text added to every live answer.
   sessionContextGet?: () => Promise<SessionContextInfo>
-  sessionContextUpload?: (kind: 'resume' | 'jd') => Promise<SessionContextResult>
-  sessionContextSetText?: (kind: 'resume' | 'jd', text: string) => Promise<SessionContextResult>
-  sessionContextClear?: (kind: 'resume' | 'jd') => Promise<SessionContextResult>
+  sessionContextUpload?: (kind: SessionContextKind) => Promise<SessionContextResult>
+  sessionContextSetText?: (kind: SessionContextKind, text: string) => Promise<SessionContextResult>
+  sessionContextClear?: (kind: SessionContextKind) => Promise<SessionContextResult>
   sessionContextSetEnabled?: (enabled: boolean) => Promise<SessionContextResult>
   /** The notes window's "Shorten": the tightened line, or null when it must not replace the original. */
   liveNotesShortenLine?: (line: string) => Promise<{ text: string | null }>
@@ -577,6 +579,8 @@ export interface ElectronAPI {
   meetingOutputs?: import('./meetingOutputs').MeetingOutputsApi
   /** Settings › Connectors: webhooks, Zapier, automatic sending, API keys, Gmail (src/types/connectors.ts). */
   connectors?: import('./connectors').ConnectorsApi
+  /** Read-aloud's Natural voice: download, its process, speech synthesis (src/types/tts.ts). */
+  tts?: import('./tts').TtsApi
   /** The main process asks this window to draw a diagram for the phone. */
   onDiagramRenderRequest?: (callback: (request: { requestId: string; key: string; source: string }) => void) => () => void
   sendDiagramRenderResult?: (result: { requestId: string; key: string; ok: boolean; svg?: string }) => void
