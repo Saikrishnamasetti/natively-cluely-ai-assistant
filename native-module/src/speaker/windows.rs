@@ -321,7 +321,13 @@ impl SpeakerInput {
     ) -> Result<()> {
         // Held for the whole loop: every COM object below lives on this thread.
         let _com = ComGuard::enter();
-        if device_id.is_none() {
+        // The default output, picked in Settings or not, leaves Natively's own
+        // sound out; any other device is captured whole.
+        let default_output = match device_id.as_deref() {
+            None => true,
+            Some(id) => default_output_device_uid() == id,
+        };
+        if default_output {
             match ProcessLoopback::start(std::process::id()) {
                 Ok(source) => {
                     let _ = init_tx.send(Ok(source.sample_rate));
@@ -553,8 +559,8 @@ fn run_capture_loop(
 /// Natively's own process tree. The read-aloud voice plays from that tree (the
 /// renderer, Chromium's audio service and the Piper worker are children of the
 /// main process this module is loaded in), so it is no longer transcribed as
-/// the interviewer. Used for the default output only: a device picked in
-/// Settings keeps device loopback, and so does any failure here.
+/// the interviewer. Used for the default output only: any other device picked
+/// in Settings keeps device loopback, and so does any failure here.
 struct ProcessLoopback {
     client: IAudioClient,
     capture: IAudioCaptureClient,

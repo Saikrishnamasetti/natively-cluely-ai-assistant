@@ -8,8 +8,8 @@
 // instead of the real question. Since 2026-12-11 the default Windows output is
 // captured with process loopback (Windows 10 2004 and later), which leaves
 // Natively's processes out, as macOS ScreenCaptureKit does. This guard still
-// covers an output device picked in Settings, older Windows, a failed process
-// loopback and the macOS Core Audio tap.
+// covers another output device picked in Settings, older Windows, a failed
+// process loopback and the macOS Core Audio tap.
 //
 // The overlay notes each piece of text it queues for speech; meeting-audio
 // transcript segments that mostly repeat it, while it can still be playing or
