@@ -5,6 +5,7 @@
 import type { SessionWriteDecision } from './llm/FinalAnswerGenerationPolicy';
 import { LiveHelperLLM, LIVE_HELPER_EMPTY, LIVE_HELPER_WINDOW_SECONDS, catchUpWindowSeconds, liveHelperDisplayKind, type LiveHelperAction } from './llm/liveHelpers';
 import { repairCapReached, endsInsideFence, looksCutOff } from './llm/repairCap';
+import { waitForInterviewerSettle } from './llm/pressSettle';
 import { EventEmitter } from 'events';
 import { readAloudEcho } from './audio/tts/readAloudEchoGuard';
 import { LLMHelper } from './LLMHelper';
@@ -2231,6 +2232,22 @@ export class IntelligenceEngine extends EventEmitter {
                 // so the user can retry immediately).
                 this.setMode('idle');
                 return null;
+            }
+
+            // A key press while the interviewer is still talking waits up to 1.5 s for
+            // their last words (llm/pressSettle.ts). Auto Answer and speculation keep their timing.
+            if (!isSpeculative && forceFresh && !question?.trim()) {
+                const settle = await waitForInterviewerSettle({
+                    pendingInterim: () => this.session.getLastInterimInterviewer(),
+                    now: () => Date.now(),
+                    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+                    cancelled: isWtaSuperseded,
+                });
+                if (settle.waitedMs > 0) console.log('[IntelligenceEngine] Press waited for interviewer', settle);
+                if (settle.reason === 'cancelled') {
+                    recordWtaCancellation();
+                    return null;
+                }
             }
 
             const contextItems = this.session.getContext(180);
