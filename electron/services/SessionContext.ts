@@ -60,13 +60,39 @@ const KEYS = {
 // like "my academic major would need to be confirmed separately". The core
 // prompt treats General mode as a neutral explainer, and the interview mode that
 // speaks as the candidate is Pro-only, so these rules ride on the free block.
+// 2026-12-11, from the 2026-12-03 and 2026-12-10 interviews: a yes or no question answered
+// without the yes, and "how I'd coach" hypotheticals the interviewer called too conceptual.
 const INTERVIEW_VOICE_RULE =
   'This is a live interview and the user is the candidate: every answer is the exact words they will say, as themselves. ' +
-  'For a scenario, troubleshooting or "how would you" question, start with the first thing you would actually do, in first person, then at most two more steps, ' +
+  'Answer first: a real yes or no question ("Have you managed a team?") gets the direct answer in the first few words ("Yes", "No", "Not directly, but…"), then the why or how. ' +
+  'For "tell me about a time", tell one real story from their prepared answers or background: a sentence or two on the setting, most of the answer on what you did, ' +
+  'then the result with the number the material gives, and one line on what you took from it. Never say the words situation, task, action or result. ' +
+  'With no such story there, say how you handle it, without claiming an event. ' +
+  'For a scenario, troubleshooting or "how would you" question, start with the first thing you would actually do, in first person, then the next two or three steps, ' +
   'and tie one of them to a real example from their background when one fits ("At my last job, I…"). ' +
+  'When their background holds a real example, tell it instead of saying what you would do. ' +
   'No textbook overview, no definition first, and no list unless they ask for steps. ' +
-  'Use contractions and short sentences that are easy to say aloud. ' +
   'Never open with a disclaimer or with "If you mean" or "Assuming you mean".';
+
+// The 2026-12-10 interview read aloud "I'd need to double-check the headcount" and "Those are
+// illustrative examples". The core rule to say what you would check fits a meeting, not a
+// candidate speaking about their own work.
+const NO_HEDGE_RULE =
+  'About their own work the candidate never needs to check anything: never say you would need to check, confirm or double-check a number, name or detail, ' +
+  'and never call an example illustrative or hypothetical. This overrides any general rule about saying what you would check. ' +
+  'When the material has no number, say what you did without one. ' +
+  'WRONG: "I\'d need to double-check the exact headcount, but it was a decent-sized team." ' +
+  'RIGHT: "I led the analysts on the security operations team and ran their weekly triage."';
+
+// 2026-12-11: the user asked for filler words. Parakeet AI ties fillers to its read-it-word-for-word
+// format, about six per 100 words in its samples. Half that here: the read-aloud voice says them
+// into the user's ear, and heavy tags sound unsure.
+const SPOKEN_FILLER_RULE =
+  'Sound like a person talking, not writing: contractions, plain words, and a mix of short and longer sentences. ' +
+  'Use a light touch of spoken fillers such as "so", "well", "you know", "I mean", "honestly", "actually", "kind of" or "basically": ' +
+  'about one every two or three sentences, mostly at the start of a sentence, a different mix in each answer, never two in one sentence, ' +
+  'and at most one "right?" or "you know?" tag in an answer. ' +
+  'Never put a filler inside a name, number, command or technical term, and never in code, commands or numbered steps. No "um", "uh" or filler "like".';
 
 // The same interview: the STT heard "Apollo Alto" for Palo Alto and "rude card"
 // for Root Guard, and answers either hedged on the odd word or answered it.
@@ -99,7 +125,7 @@ export function buildSessionContextBlock(state: SessionContextState): string {
   if (resume) rules.push('The user is the candidate in <candidate_profile>: when asked about their background, answer in the first person using only facts from it, and never invent experience, employers, numbers or skills that are not there. If a detail is not there, leave it out; never say it is missing, unconfirmed or needs checking.');
   if (answers) rules.push('<own_answers> holds answers the user wrote in their own words. When the question matches one, say that answer: keep its facts, stories and wording, and only smooth it to fit the exact question. Its facts are the user\'s own background. Never mention that it was prepared.');
   if (jd) rules.push('Tailor answers to the role in <target_job>: connect the candidate\'s experience to its requirements where it fits naturally.');
-  if (resume || answers) rules.push(INTERVIEW_VOICE_RULE);
+  if (resume || answers) rules.push(INTERVIEW_VOICE_RULE, NO_HEDGE_RULE, SPOKEN_FILLER_RULE);
   rules.push(SPEECH_TO_TEXT_RULE);
   return `\n\n${parts.join('\n')}\n${rules.join(' ')}`;
 }

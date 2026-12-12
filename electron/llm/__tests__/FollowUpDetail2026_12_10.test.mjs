@@ -48,7 +48,7 @@ describe('a heard ask for more detail gets a longer answer', () => {
     assert.match(d, new RegExp(`about ${ELABORATION_TARGET.min} to ${ELABORATION_TARGET.max} words`));
     assert.match(d, new RegExp(`Hard ceiling: ${ELABORATION_TARGET.ceiling} words`));
     assert.match(d, /NEW specifics/);
-    assert.ok(ELABORATION_TARGET.min > 100 && ELABORATION_TARGET.ceiling <= SPOKEN_FULL_MAX_WORDS);
+    assert.ok(ELABORATION_TARGET.min > 150 && ELABORATION_TARGET.ceiling <= SPOKEN_FULL_MAX_WORDS);
   });
 
   test('the ask can be in the interviewer\'s latest line rather than the planned question', () => {
@@ -71,7 +71,7 @@ describe('a heard ask for more detail gets a longer answer', () => {
   });
 
   test('a normal heard question keeps the normal band', () => {
-    assert.match(renderLengthDirectiveForPlan(heard('How did you get the vulnerabilities identified?')), /70 to 100 words/);
+    assert.match(renderLengthDirectiveForPlan(heard('How did you get the vulnerabilities identified?')), /110 to 150 words/);
   });
 });
 

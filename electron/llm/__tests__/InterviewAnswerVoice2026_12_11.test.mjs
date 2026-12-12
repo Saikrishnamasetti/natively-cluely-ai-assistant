@@ -1,0 +1,89 @@
+// electron/llm/__tests__/InterviewAnswerVoice2026_12_11.test.mjs
+//
+// 2026-12-11, from the 2026-12-03 and 2026-12-10 interviews (General mode, resume and JD
+// loaded): answers at a 60-word median, no yes up front on yes/no questions, hedges read
+// aloud ("I'd need to double-check the headcount"), and a written, AI-sounding voice.
+// Pins the longer length, the light spoken fillers and the interview shape rules.
+
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const dist = (p) => path.resolve(__dirname, '../../../dist-electron/electron/', p);
+const load = (p) => import(pathToFileURL(dist(p)).href);
+const v2 = await load('llm/promptSystemV2.js');
+const { renderLengthDirectiveForPlan } = await load('llm/AnswerPlanner.js');
+const { composePrompt } = await load('context-intelligence/generation/prompt-composer.js');
+const { decide } = await load('context-intelligence/orchestration/orchestrator.js');
+const { MODE_POLICIES } = await load('context-intelligence/policies/mode-policy-registry.js');
+const session = createRequire(import.meta.url)(dist('services/SessionContext.js'));
+
+const block = (over) => session.buildSessionContextBlock({
+  enabled: true, resumeText: '', resumeFileName: '', jdText: '', jdFileName: '', answersText: '', answersFileName: '', ...over,
+});
+
+describe('the core voice no longer forbids fillers', () => {
+  for (const tier of ['cloud', 'local']) {
+    test(`${tier} core`, () => {
+      const p = v2.buildSystemPromptV2({ mode: 'general', action: 'what_to_say', tier });
+      assert.doesNotMatch(p, /Do not force fillers/);
+      assert.doesNotMatch(p, /3 to 5 sentences|60 to 100 words|70 to 100 words/);
+      assert.match(p, /110 to 150 words/);
+    });
+  }
+  test('the cloud core still bans canned openers', () => {
+    assert.match(v2.buildSystemPromptV2({ mode: 'general', action: 'what_to_say', tier: 'cloud' }), /never use phrases such as "great question"/);
+  });
+});
+
+describe('a loaded resume carries the interview rules', () => {
+  const b = block({ resumeText: 'Jane, security engineer at Contoso' });
+  test('answer first on a yes or no question', () => {
+    assert.match(b, /gets the direct answer in the first few words \("Yes", "No", "Not directly, but…"\)/);
+  });
+  test('a story is told as a real story, without the STAR labels', () => {
+    assert.match(b, /tell one real story from their prepared answers or background/);
+    assert.match(b, /Never say the words situation, task, action or result/);
+  });
+  test('no hedges about their own work, with a WRONG/RIGHT pair', () => {
+    assert.match(b, /never say you would need to check, confirm or double-check/);
+    assert.match(b, /This overrides any general rule about saying what you would check/);
+    assert.match(b, /WRONG: "I'd need to double-check the exact headcount/);
+  });
+  test('light spoken fillers, kept out of names, numbers and code', () => {
+    assert.match(b, /light touch of spoken fillers such as "so", "well", "you know", "I mean"/);
+    assert.match(b, /about one every two or three sentences/);
+    assert.match(b, /never in code, commands or numbered steps/);
+    assert.match(b, /No "um", "uh" or filler "like"/);
+  });
+  test('the old brevity wording is gone', () => {
+    assert.doesNotMatch(b, /short sentences that are easy to say aloud|at most two more steps/);
+  });
+});
+
+test('a job description alone adds no interview voice or fillers', () => {
+  const b = block({ jdText: 'Security manager' });
+  assert.doesNotMatch(b, /spoken fillers|direct answer in the first few words/);
+});
+
+test('a composed live interview answer has no leftover short-answer rule', () => {
+  const question = 'Have you managed a team of security analysts?';
+  const decision = decide({
+    requestId: 'r1', requestSequence: 1, surface: 'what-to-answer', modeId: 'general',
+    scope: { userId: 'u1', sessionId: 's1' }, sessionId: 's1', transcriptQuestion: question,
+  });
+  const lengthLine = renderLengthDirectiveForPlan({ answerType: 'general_meeting_answer', question, source: 'what_to_answer' });
+  const { system, user } = composePrompt({
+    decision, policy: MODE_POLICIES.general, evidence: [], attachedSourceCount: 0, profileSourceCount: 0,
+    heardQuestion: true,
+    personaBase: v2.buildSystemPromptV2({ mode: 'general', action: 'what_to_say', tier: 'cloud' }),
+    defaultLengthDirective: lengthLine,
+  });
+  const all = `${system}\n${user}`;
+  assert.doesNotMatch(all, /two to four sentences|70 to 100 words|60 to 100 words/);
+  assert.match(all, /about a minute/);
+  assert.match(lengthLine, /roughly 45 to 75 words \(yes or no \(or the fact\) first/, 'a yes/no question gets the short answer-first band');
+});

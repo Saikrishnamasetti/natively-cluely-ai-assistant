@@ -23,25 +23,27 @@
 import type { AnswerType } from './AnswerPlanner';
 import type { AnswerStyle } from './answerStyle';
 
-// Spoken-length thresholds. Soft target 60-130 words; SPOKEN_SHORT hard ceiling 150 words / 65s.
-// Raised 2026-12-10: in a practice interview every Ctrl+1 answer came back at 47-58 words
-// (~20 s), and the user asked for fuller answers they can read aloud.
-export const SOFT_MIN_WORDS = 60;
-export const SOFT_MAX_WORDS = 130;
-export const HARD_MAX_WORDS = 150;
-export const HARD_MAX_SECONDS = 65;
+// Spoken-length thresholds. Soft target 80-180 words; SPOKEN_SHORT hard ceiling 230 words / 100s.
+// Raised 2026-12-10, and again 2026-12-11: real interview answers still came back at a 60-word
+// median, and the user asked for longer answers. A normal answer now targets about a minute,
+// the top of Final Round AI's 30-60 s default and near Parakeet AI's "Balanced" samples.
+export const SOFT_MIN_WORDS = 80;
+export const SOFT_MAX_WORDS = 180;
+export const HARD_MAX_WORDS = 230;
+export const HARD_MAX_SECONDS = 100;
 // SPOKEN_FULL soft ceiling. A fuller spoken answer (negotiation, ethical, tradeoff, behavioral
 // with context, multi-part) targets ~100-180 words. This is PROMPT-ONLY guidance: the
 // deterministic trimmer never fires on SPOKEN_FULL (it would risk cutting a nuanced answer
 // mid-thought). Only SPOKEN_SHORT is auto-trimmed (above HARD_MAX_WORDS).
-export const SPOKEN_FULL_MAX_WORDS = 220;
+export const SPOKEN_FULL_MAX_WORDS = 300;
 // The per-turn PROMPT cap for a fuller spoken answer (2026-09-29): about 45
 // seconds at a natural pace. The directive used to quote SPOKEN_FULL_MAX_WORDS
 // ("at most 180 words, ~60 seconds") and sat last in the user message, so a
 // plain "how do you handle conflict?" or "explain REST APIs" came back at
 // 118-141 words against a ~30-second product target. The 180 above stays the
 // telemetry / never-trim ceiling; only what the model is told changes.
-export const SPOKEN_FULL_PROMPT_MAX_WORDS = 160;
+// 2026-12-11: 230 (about 90 seconds), so a story has room for what you did and the result.
+export const SPOKEN_FULL_PROMPT_MAX_WORDS = 230;
 // Average speaking rate for an interview/meeting answer (words per minute).
 const WORDS_PER_MINUTE = 140;
 
@@ -105,7 +107,7 @@ const ELABORATION_REQUEST_RE =
   /\b(?:(?:more|further|greater|extra)\s+details?|more\s+detailed|in\s+(?:more\s+|greater\s+|full\s+)?detail|in\s+more\s+depth|in[- ]depth|elaborate|expand(?:\s+on)?|(?:tell\s+me|say)\s+(?:a\s+(?:little\s+(?:bit\s+)?|bit\s+))?more|a\s+(?:little\s+(?:bit\s+)?|bit\s+)more\s+(?:about|on)|go\s+deeper|dig\s+deeper|deep[- ]dive|more\s+specific|specific\s+examples?|concrete\s+examples?|(?:more|other|some|few)\s+(?:\w+\s+)?examples|another\s+example|explain\s+(?:that\s+|it\s+|this\s+)?further|unpack)\b/i;
 
 /** Spoken answer to an elaboration request: clearly longer than STANDARD, under SPOKEN_FULL_MAX_WORDS. */
-export const ELABORATION_TARGET = Object.freeze({ min: 130, max: 170, ceiling: 200, seconds: 70 });
+export const ELABORATION_TARGET = Object.freeze({ min: 200, max: 260, ceiling: 300, seconds: 110 });
 
 /** The question asks for more detail, more depth, or more / specific examples. */
 export function isElaborationRequest(question: string | null | undefined): boolean {
@@ -229,7 +231,7 @@ export function classifyTargetSpeakability(
 // trims the answer afterwards. The model gauges WITHIN the band using the meeting context it
 // already has in the prompt.
 //
-// At ~140 wpm: 20s≈47 words, 40s≈93, 50s≈117.
+// At ~140 wpm: 30s≈70 words, 60s≈140, 75s≈175.
 export type ShortLengthBand = 'BRIEF' | 'STANDARD' | 'FULLER';
 
 export interface ShortBandTarget {
@@ -240,12 +242,12 @@ export interface ShortBandTarget {
 }
 
 const SHORT_BAND_TARGETS: Record<ShortLengthBand, ShortBandTarget> = {
-  BRIEF:    { min: 35, max: 55, seconds: 20, guidance: 'a direct answer — lead with the point, add one supporting line, and stop' },
-  STANDARD: { min: 70, max: 100, seconds: 40, guidance: 'a normal spoken answer — the point, how you do it, and one concrete example' },
-  FULLER:   { min: 90, max: 120, seconds: 50, guidance: 'a fuller answer — the point, your reasoning, and one or two concrete details' },
+  BRIEF:    { min: 45, max: 75, seconds: 30, guidance: 'yes or no (or the fact) first, then a line or two on why or how' },
+  STANDARD: { min: 110, max: 150, seconds: 60, guidance: 'a normal spoken answer — the point, how you do it, and one concrete example from your own work' },
+  FULLER:   { min: 140, max: 180, seconds: 75, guidance: 'a fuller answer — the point, your reasoning, and two or three concrete details' },
 };
 
-/** Target words/seconds for a SPOKEN_SHORT band. All maxes stay within SOFT_MAX_WORDS (130). */
+/** Target words/seconds for a SPOKEN_SHORT band. All maxes stay within SOFT_MAX_WORDS (180). */
 export function shortBandTargetWords(band: ShortLengthBand): ShortBandTarget {
   return SHORT_BAND_TARGETS[band];
 }

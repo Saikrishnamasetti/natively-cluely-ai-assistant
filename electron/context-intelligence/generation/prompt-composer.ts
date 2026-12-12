@@ -366,8 +366,10 @@ const PERMANENT_RULES = [
   'Do not preface the answer with attribution ("according to the document", '
     + '"based on the provided context", "the reference file states"). State the fact directly; '
     + 'name a source only when the source itself is the point.',
-  'Keep it short enough to say out loud: aim for two to four sentences unless the question '
-    + 'genuinely requires a list or code.',
+  // 2026-12-11: no sentence count. With "two to four sentences" here, real interview answers
+  // ran at a 60-word median, below their own length line; the length guidance owns the size now.
+  'Keep it easy to say out loud: one spoken paragraph at the size the length guidance asks '
+    + '(about a minute when none is given), unless the question genuinely requires a list or code.',
 ];
 
 // The two delivery rules that assume the answer is SAID. On a reading surface

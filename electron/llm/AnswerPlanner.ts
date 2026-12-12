@@ -2305,12 +2305,12 @@ const SPEAKABLE_RENDERING_DIRECTIVE =
 
 // The fuller-spoken-answer cap (STAR stories, multi-part, pressured negotiation).
 const spokenFullDirective = (): string =>
-  `LENGTH LIMIT: at most ${SPOKEN_FULL_PROMPT_MAX_WORDS} words (about a minute spoken) — a hard cap, not a target. This is a LIVE spoken answer: make the point completely, then stop — do not enumerate every angle. If your draft runs past ${SPOKEN_FULL_PROMPT_MAX_WORDS} words, cut whole branches, not adjectives.`;
+  `LENGTH LIMIT: at most ${SPOKEN_FULL_PROMPT_MAX_WORDS} words (about a minute and a half spoken) — a hard cap, not a target. This is a LIVE spoken answer: make the point completely, then stop — do not enumerate every angle. If your draft runs past ${SPOKEN_FULL_PROMPT_MAX_WORDS} words, cut whole branches, not adjectives.`;
 
 // A spoken ask for more detail. "At most N words" alone gave 81 words to "give me more
 // detailed examples" (2026-12-10 interview), so this sets a floor as well as a ceiling.
 const elaborationDirective = (): string =>
-  `LENGTH: they asked for MORE DETAIL, so this answer must be clearly longer than a normal one — about ${ELABORATION_TARGET.min} to ${ELABORATION_TARGET.max} words (roughly a minute spoken). Spend the extra words on NEW specifics: the steps you took, the tools and decisions, who was involved, and the result. Use what the evidence or the conversation supports; where it has nothing more, explain how you do it rather than invent events. Never restate a sentence already said. Hard ceiling: ${ELABORATION_TARGET.ceiling} words.`;
+  `LENGTH: they asked for MORE DETAIL, so this answer must be clearly longer than a normal one — about ${ELABORATION_TARGET.min} to ${ELABORATION_TARGET.max} words (about a minute and a half spoken). Spend the extra words on NEW specifics: the steps you took, the tools and decisions, who was involved, and the result. Use what the evidence or the conversation supports; where it has nothing more, explain how you do it rather than invent events. Never restate a sentence already said. Hard ceiling: ${ELABORATION_TARGET.ceiling} words.`;
 
 /**
  * The adaptive per-turn LENGTH directive as a bare line ('' when the plan's
@@ -2355,8 +2355,8 @@ export const renderLengthDirectiveForPlan = (
   if (tier === 'STRUCTURED_FULL') return '';
   if (tier === 'SPOKEN_FULL') {
     // A fuller spoken answer (STAR story, multi-part, pressured negotiation)
-    // has its own budget — SPOKEN_FULL_PROMPT_MAX_WORDS (about a minute), below the
-    // 180-word telemetry ceiling. Cap-first framing chosen by paired live A/B
+    // has its own budget — SPOKEN_FULL_PROMPT_MAX_WORDS (about 90 seconds), below the
+    // SPOKEN_FULL_MAX_WORDS telemetry ceiling. Cap-first framing chosen by paired live A/B
     // (155w -> 131w on the equivalent outer-cap test).
     return spokenFullDirective();
   }

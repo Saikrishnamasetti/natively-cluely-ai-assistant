@@ -351,9 +351,10 @@ describe('Prompt System v2 carries the same contract', () => {
     assert.match(p, /A request for steps or a set \("walk me through the steps", "three reasons"\) is the exception: use the numbered list/);
   });
 
-  test('a normal live answer targets ~40 seconds (raised 2026-12-10: answers read as too short)', () => {
+  test('a normal live answer targets ~1 minute (raised 2026-12-10 and 2026-12-11: answers read as too short)', () => {
     const p = v2.buildSystemPromptV2({ mode: 'general', action: 'what_to_say', tier: 'cloud' });
-    assert.match(p, /a normal live answer is 70 to 100 words, about 40 seconds spoken/);
+    assert.match(p, /a normal live answer is 110 to 150 words, about a minute spoken/);
+    assert.doesNotMatch(p, /70 to 100 words/);
     assert.doesNotMatch(p, /80 to 160 words/);
   });
 });
@@ -364,7 +365,8 @@ describe('the reading surface drops the say-it-aloud rules; live keeps them', ()
     const live = compose(d, 'general');
     const read = compose(d, 'general', { readingSurface: true });
     assert.match(live.system, /Produce one natural, speakable answer\./);
-    assert.match(live.system, /Keep it short enough to say out loud/);
+    assert.match(live.system, /Keep it easy to say out loud/);
+    assert.doesNotMatch(live.system, /two to four sentences/);
     assert.doesNotMatch(read.system, /speakable answer|say out loud/);
     assert.match(read.system, /Produce one clear answer\./);
   });

@@ -51,8 +51,9 @@ describe('estimateSpeakSeconds — ~140 wpm', () => {
 });
 
 describe('decideSpeakability — over budget vs exceptions', () => {
-  test('a 170-word interview answer is over budget', () => {
-    const d = decideSpeakability(proseOf(170), 'jd_fit_answer', 'default', 'why should we hire you?', false);
+  // HARD_MAX_WORDS rose to 230 on 2026-12-11 (normal answers now ~1 minute).
+  test('a 260-word interview answer is over budget', () => {
+    const d = decideSpeakability(proseOf(260), 'jd_fit_answer', 'default', 'why should we hire you?', false);
     assert.equal(d.overBudget, true);
     assert.equal(d.exception, false);
   });
@@ -145,7 +146,7 @@ describe('classifyTargetSpeakability — tier classification (signal-based)', ()
   }
 });
 
-describe('SPOKEN_FULL tier — never trimmed (soft 220, prompt-only)', () => {
+describe('SPOKEN_FULL tier — never trimmed (soft 300, prompt-only)', () => {
   const fullCases = [
     ['negotiation', 'negotiation_answer', 'they lowballed my salary, how do I push back'],
     ['behavioral with context', 'behavioral_interview_answer', 'tell me about a time you had conflict'],
@@ -167,8 +168,8 @@ describe('SPOKEN_FULL tier — never trimmed (soft 220, prompt-only)', () => {
     });
   }
 
-  test('SPOKEN_FULL_MAX_WORDS is the documented soft ceiling (220), not a trim threshold', () => {
-    assert.equal(SPOKEN_FULL_MAX_WORDS, 220);
+  test('SPOKEN_FULL_MAX_WORDS is the documented soft ceiling (300), not a trim threshold', () => {
+    assert.equal(SPOKEN_FULL_MAX_WORDS, 300);
   });
 });
 
@@ -176,15 +177,15 @@ describe('SPOKEN_SHORT tier — measured but NEVER trimmed (no output truncation
   // The deterministic trimmer was removed 2026-06-16: it cropped the conclusion off long
   // answers. A long SPOKEN_SHORT answer is now MEASURED (over_budget for telemetry) but ships
   // WHOLE — length is the model's job via the prompt, never a deterministic cut.
-  test('a 170-word answer is flagged over_budget but ships verbatim (not trimmed)', () => {
-    const long = proseOf(170);
+  test('a 260-word answer is flagged over_budget but ships verbatim (not trimmed)', () => {
+    const long = proseOf(260);
     const d = decideSpeakability(long, 'jd_fit_answer', 'default', 'why should we hire you', false);
     assert.equal(d.target, 'SPOKEN_SHORT');
     assert.equal(d.overBudget, true); // still measured as long, for telemetry
     const r = applySpeakabilityBudget(long, 'jd_fit_answer', 'default', 'why should we hire you', false);
     assert.equal(r.speakability_budget_applied, false, 'must NOT trim');
     assert.equal(r.text, long, 'answer ships verbatim — no truncation');
-    assert.equal(r.spoken_word_count, 170);
+    assert.equal(r.spoken_word_count, 260);
     assert.equal(r.speakability_class, 'over_budget');
   });
 
@@ -247,13 +248,13 @@ describe('classifyShortBand — adaptive 15-30s band (signal-based)', () => {
 });
 
 describe('shortBandTargetWords — monotonic, within the soft ceiling', () => {
-  test('BRIEF < STANDARD < FULLER, all <= SOFT_MAX_WORDS (85)', () => {
+  test('BRIEF < STANDARD < FULLER, all <= SOFT_MAX_WORDS (180)', () => {
     const b = shortBandTargetWords('BRIEF');
     const s = shortBandTargetWords('STANDARD');
     const f = shortBandTargetWords('FULLER');
     assert.ok(b.max < s.max, 'BRIEF max < STANDARD max');
     assert.ok(s.max < f.max, 'STANDARD max < FULLER max');
-    assert.ok(f.max <= SOFT_MAX_WORDS, 'FULLER max <= 85');
+    assert.ok(f.max <= SOFT_MAX_WORDS, 'FULLER max <= 180');
     assert.ok(f.max <= HARD_MAX_WORDS, 'all bands stay within the hard ceiling');
     // seconds rise with the band.
     assert.ok(b.seconds < s.seconds && s.seconds <= f.seconds);
@@ -310,22 +311,22 @@ describe('formatAnswerPlanForPrompt — injects a concrete LENGTH target for SPO
     return { plan, line: m ? m[0] : null };
   };
 
-  test('a BRIEF question gets a ~20s / smaller-word target', () => {
+  test('a BRIEF question gets a ~30s / smaller-word target', () => {
     const { line } = lengthLine('What is CORS?');
     assert.ok(line, 'expected a LENGTH directive');
-    assert.match(line, /about 20s/);
+    assert.match(line, /about 30s/);
   });
 
-  test('a FULLER question gets a ~50s / larger-word target', () => {
+  test('a FULLER question gets a ~75s / larger-word target', () => {
     const { line } = lengthLine('Why would you pick Redis over Memcached?');
     assert.ok(line, 'expected a LENGTH directive');
-    assert.match(line, /about 50s/);
+    assert.match(line, /about 75s/);
   });
 
-  test('a STANDARD question gets a ~40s target', () => {
+  test('a STANDARD question gets a ~60s target', () => {
     const { line } = lengthLine('Why should we hire you?');
     assert.ok(line);
-    assert.match(line, /about 40s/);
+    assert.match(line, /about 60s/);
   });
 
   test('NO length directive for an explicit style (e.g. code only)', () => {
@@ -390,9 +391,9 @@ describe('classifySpeakability — coarse marker mapping (Fix D)', () => {
 
   // Real-path checks via decideSpeakability (no synthetic objects): these are the
   // exact scenarios the task spec calls out.
-  test('real path: long (>150w) experience_answer, no detail cue → over_budget', () => {
-    const d = decideSpeakability(proseOf(170), 'experience_answer', 'default', 'tell me about your work', false);
-    const r = applySpeakabilityBudget(proseOf(170), 'experience_answer', 'default', 'tell me about your work', false);
+  test('real path: long (>230w) experience_answer, no detail cue → over_budget', () => {
+    const d = decideSpeakability(proseOf(260), 'experience_answer', 'default', 'tell me about your work', false);
+    const r = applySpeakabilityBudget(proseOf(260), 'experience_answer', 'default', 'tell me about your work', false);
     assert.equal(d.exception, false);
     assert.equal(d.overBudget, true);
     // applySpeakabilityBudget classifies on the ORIGINAL decision (pre-trim), so the

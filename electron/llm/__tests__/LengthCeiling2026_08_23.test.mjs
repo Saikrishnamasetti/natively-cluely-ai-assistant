@@ -26,10 +26,10 @@ const { HARD_MAX_WORDS, SPOKEN_FULL_MAX_WORDS, SPOKEN_FULL_PROMPT_MAX_WORDS } = 
 const plan = (answerType, question) => ({ answerType, answerStyle: undefined, question });
 
 describe('SPOKEN_SHORT bands carry a clamped hard ceiling', () => {
-  test('the standard band (70-100 since 2026-12-10) gets a 125-word ceiling (live E-4 overshot an older band)', () => {
+  test('the standard band (110-150 since 2026-12-11) gets a 188-word ceiling (live E-4 overshot an older band)', () => {
     const d = renderLengthDirectiveForPlan(plan('general_meeting_answer', 'What questions would you ask me?'));
-    assert.match(d, /roughly 70 to 100 words/);
-    assert.match(d, /Hard ceiling: never go past 125 words/);
+    assert.match(d, /roughly 110 to 150 words/);
+    assert.match(d, /Hard ceiling: never go past 188 words/);
   });
 
   test('no short-band ceiling ever exceeds HARD_MAX_WORDS (review: 85x1.25=106 crossed 100)', () => {
@@ -48,12 +48,12 @@ describe('SPOKEN_SHORT bands carry a clamped hard ceiling', () => {
 });
 
 describe('SPOKEN_FULL gets its own budget, never the outer cap', () => {
-  // 2026-12-10: the prompt cap is SPOKEN_FULL_PROMPT_MAX_WORDS (about a minute), below
-  // the 220-word telemetry ceiling.
+  // 2026-12-11: the prompt cap is SPOKEN_FULL_PROMPT_MAX_WORDS (about 90 seconds), below
+  // the 300-word telemetry ceiling.
   test('a behavioral STAR story is capped at SPOKEN_FULL_PROMPT_MAX_WORDS', () => {
     const d = renderLengthDirectiveForPlan(plan('behavioral_interview_answer', 'Tell me about a time you disagreed with your manager.'));
-    assert.match(d, new RegExp(`at most ${SPOKEN_FULL_PROMPT_MAX_WORDS} words \\(about a minute spoken\\)`));
-    assert.doesNotMatch(d, /220 words|180 words|60 seconds/);
+    assert.match(d, new RegExp(`at most ${SPOKEN_FULL_PROMPT_MAX_WORDS} words \\(about a minute and a half spoken\\)`));
+    assert.doesNotMatch(d, /300 words|220 words|180 words|60 seconds/);
     assert.match(d, /a hard cap, not a target/);
     assert.ok(SPOKEN_FULL_PROMPT_MAX_WORDS < SPOKEN_FULL_MAX_WORDS, 'the prompt cap sits under the telemetry ceiling');
   });

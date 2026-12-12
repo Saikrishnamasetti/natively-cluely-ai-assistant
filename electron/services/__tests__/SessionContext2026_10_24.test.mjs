@@ -56,7 +56,7 @@ test('a resume turns on the interview voice, the leave-it-out rule and the STT r
   const block = mod.buildSessionContextBlock(state({ resumeText: 'Jane, network engineer' }));
   assert.match(block, /live interview and the user is the candidate/);
   assert.match(block, /start with the first thing you would actually do/);
-  assert.match(block, /at most two more steps/);
+  assert.match(block, /then the next two or three steps/);
   assert.match(block, /No textbook overview/);
   assert.match(block, /"If you mean"/);
   assert.match(block, /never say it is missing, unconfirmed or needs checking/);
