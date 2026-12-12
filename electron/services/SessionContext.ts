@@ -28,8 +28,10 @@ export type SessionContextKind = 'resume' | 'jd' | 'answers';
  *  push the latest interviewer turn out of the model's attention. */
 export const SESSION_RESUME_MAX_CHARS = 6000;
 export const SESSION_JD_MAX_CHARS = 3000;
-/** About ten spoken answers of 80 words. */
-export const SESSION_ANSWERS_MAX_CHARS = 4000;
+/** About ten prepared stories of 150 to 200 words with their real numbers (4000, about four
+ *  stories, until 2026-12-11). The whole block can now pass the 8k budget above: it rides in the
+ *  cached system prompt, and real stories were what the 2026-12-10 answers lacked. */
+export const SESSION_ANSWERS_MAX_CHARS = 12000;
 
 export interface SessionContextState {
   enabled: boolean;

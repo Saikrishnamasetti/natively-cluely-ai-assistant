@@ -86,12 +86,13 @@ test('the "Use in answers" switch also turns prepared answers off', () => {
 });
 
 test('text is normalized and capped per kind', () => {
-  const long = 'x'.repeat(mod.SESSION_RESUME_MAX_CHARS + 500);
+  const long = 'x'.repeat(Math.max(mod.SESSION_RESUME_MAX_CHARS, mod.SESSION_JD_MAX_CHARS, mod.SESSION_ANSWERS_MAX_CHARS) + 500);
   assert.equal(mod.normalizeSessionText(long, 'resume').length, mod.SESSION_RESUME_MAX_CHARS);
   assert.equal(mod.normalizeSessionText(long, 'jd').length, mod.SESSION_JD_MAX_CHARS);
   assert.equal(mod.normalizeSessionText(long, 'answers').length, mod.SESSION_ANSWERS_MAX_CHARS);
   assert.equal(mod.normalizeSessionText('a\r\nb   \n\n\n\nc  ', 'jd'), 'a\nb\n\nc');
   assert.equal(mod.normalizeSessionText(42, 'jd'), '');
+  assert.equal(mod.SESSION_ANSWERS_MAX_CHARS, 12000, 'room for about ten real stories with numbers');
 });
 
 test('not added twice when a candidate profile is already in the prompt', () => {
