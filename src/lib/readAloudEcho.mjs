@@ -1,11 +1,15 @@
 // Read-aloud echo guard.
 //
 // Read-aloud plays answers through the speakers or earphones, and the meeting
-// audio capture records whatever plays there. Windows loopback has no way to
-// leave Natively's own sound out (macOS ScreenCaptureKit does), so the answer
-// came back as the interviewer: in a real interview 20+ "interviewer" lines were
-// the voice reading answers, and What to Answer then answered those, or the
-// voice's own clarifying question, instead of the real question.
+// audio capture records whatever plays there. Windows device loopback has no way
+// to leave Natively's own sound out, so the answer came back as the interviewer:
+// in a real interview 20+ "interviewer" lines were the voice reading answers, and
+// What to Answer then answered those, or the voice's own clarifying question,
+// instead of the real question. Since 2026-12-11 the default Windows output is
+// captured with process loopback (Windows 10 2004 and later), which leaves
+// Natively's processes out, as macOS ScreenCaptureKit does. This guard still
+// covers an output device picked in Settings, older Windows, a failed process
+// loopback and the macOS Core Audio tap.
 //
 // The overlay notes each piece of text it queues for speech; meeting-audio
 // transcript segments that mostly repeat it, while it can still be playing or

@@ -93,5 +93,11 @@ windows = { version = "0.52.0", features = [
     #                                       VARIANT (call_tree.rs: a meeting link's address).
     "Win32_System_Variant",
     "Win32_System_Ole",
+    #   implement + Win32_Security       — process loopback (speaker/windows.rs): the
+    #                                       ActivateAudioInterfaceAsync completion handler is
+    #                                       a COM object we implement, and CreateEventW (its
+    #                                       capture event) is gated on Win32_Security.
+    "implement",
+    "Win32_Security",
 ] }
 tracing = "0.1.44"
