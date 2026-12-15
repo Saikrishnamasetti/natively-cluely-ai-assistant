@@ -57,6 +57,9 @@ export default defineConfig({
             ignored: [
                 '**/.claude/worktrees/**',
                 '**/.code-review-graph/**',
+                // dev:agent's userData: on Windows, watching a temp file the
+                // app has open throws EBUSY and takes the dev server down.
+                '**/.agent/**',
                 '**/dist-electron/**',
                 '**/release/**',
                 // Browser extension has its own esbuild pipeline
