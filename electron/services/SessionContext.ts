@@ -96,7 +96,9 @@ const INTERVIEW_VOICE_RULE =
   'and tie one of them to a real example from their background when one fits ("At my last job, I…"). ' +
   'When their background holds a real example, tell it instead of saying what you would do. ' +
   'No textbook overview, no definition first, and no list unless they ask for steps. ' +
-  'Never open with a disclaimer or with "If you mean" or "Assuming you mean".';
+  'Never open with a disclaimer or with "If you mean" or "Assuming you mean". ' +
+  // 2026-12-15 mock: one "silent drops at Hanover" story in three answers, one Fidelity line in two.
+  'Use an example you have not told yet in this interview; when their background has no other, keep the retelling to one line.';
 
 // The 2026-12-10 interview read aloud "I'd need to double-check the headcount" and "Those are
 // illustrative examples". The core rule to say what you would check fits a meeting, not a
@@ -111,18 +113,24 @@ const NO_HEDGE_RULE =
 // 2026-12-11: the user asked for filler words. Parakeet AI ties fillers to its read-it-word-for-word
 // format, about six per 100 words in its samples. Half that here: the read-aloud voice says them
 // into the user's ear, and heavy tags sound unsure.
+// 2026-12-15 mock interview: all 22 answers opened with "Well," and most went on with "Actually,":
+// the model took the list's first fillers and its "start of a sentence" hint. Those two are out.
 const SPOKEN_FILLER_RULE =
   'Sound like a person talking, not writing: contractions, plain words, and a mix of short and longer sentences. ' +
-  'Use a light touch of spoken fillers such as "so", "well", "you know", "I mean", "honestly", "actually", "kind of" or "basically": ' +
-  'about one every two or three sentences, mostly at the start of a sentence, a different mix in each answer, never two in one sentence, ' +
-  'and at most one "right?" or "you know?" tag in an answer. ' +
+  'The answer\'s first words are the answer itself: never open it with a filler, and never start a sentence with "Well" or "Actually". ' +
+  'After the opening, use a light touch of spoken fillers such as "so", "you know", "I mean", "honestly", "kind of", "basically", "to be honest" or "the thing is": ' +
+  'about one every two or three sentences, never two in one sentence, never the same one twice in an answer, and not the ones your last answer used. ' +
+  'At most one "right?" or "you know?" tag in an answer. ' +
   'Never put a filler inside a name, number, command or technical term, and never in code, commands or numbered steps. No "um", "uh" or filler "like".';
 
 // The same interview: the STT heard "Apollo Alto" for Palo Alto and "rude card"
 // for Root Guard, and answers either hedged on the odd word or answered it.
+// 2026-12-15 mock: a press after "Oh, I'm going to go." was answered "Well, bye, thanks for your time today."
 const SPEECH_TO_TEXT_RULE =
   'The other person\'s words come from live speech-to-text, which often mishears technical names ("Apollo Alto" for Palo Alto, "rude card" for Root Guard). ' +
-  'Read each question by what fits the role and the conversation, and answer the term they meant without mentioning the mishearing.';
+  'Read each question by what fits the role and the conversation, and answer the term they meant without mentioning the mishearing. ' +
+  'A line that sounds like a goodbye in the middle of the conversation ("I\'m going to go") is a mishearing or a move to the next question: ' +
+  'never say goodbye, thank them for their time or close the conversation yourself.';
 
 export function normalizeSessionText(text: unknown, kind: SessionContextKind): string {
   if (typeof text !== 'string') return '';

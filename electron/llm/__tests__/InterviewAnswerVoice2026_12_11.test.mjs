@@ -54,10 +54,19 @@ describe('a loaded resume carries the interview rules', () => {
     assert.match(b, /WRONG: "I'd need to double-check the exact headcount/);
   });
   test('light spoken fillers, kept out of names, numbers and code', () => {
-    assert.match(b, /light touch of spoken fillers such as "so", "well", "you know", "I mean"/);
+    assert.match(b, /light touch of spoken fillers such as "so", "you know", "I mean"/);
     assert.match(b, /about one every two or three sentences/);
     assert.match(b, /never in code, commands or numbered steps/);
     assert.match(b, /No "um", "uh" or filler "like"/);
+  });
+  test('2026-12-15: no filler opener, no "Well" or "Actually" sentences, no repeats', () => {
+    assert.match(b, /never open it with a filler, and never start a sentence with "Well" or "Actually"/);
+    assert.match(b, /never the same one twice in an answer, and not the ones your last answer used/);
+    assert.doesNotMatch(b, /"well"|"actually"|mostly at the start of a sentence/, 'the two fillers every mock answer opened with are out of the list');
+  });
+  test('2026-12-15: a new example each time, and no goodbye on a misheard line', () => {
+    assert.match(b, /Use an example you have not told yet in this interview/);
+    assert.match(b, /never say goodbye, thank them for their time or close the conversation yourself/);
   });
   test('the old brevity wording is gone', () => {
     assert.doesNotMatch(b, /short sentences that are easy to say aloud|at most two more steps/);
