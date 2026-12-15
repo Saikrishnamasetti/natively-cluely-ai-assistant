@@ -21,9 +21,13 @@ export function piperSupport(
   osRelease: string,
 ): { ok: true } | { ok: false; reason: string };
 
-export type PiperPause = 'clause' | 'sentence' | null;
+export type PiperPause = 'phrase' | 'clause' | 'sentence' | null;
 
-export const PAUSE_SECONDS: { readonly clause: number; readonly sentence: number };
+export const PAUSE_SECONDS: { readonly phrase: number; readonly clause: number; readonly sentence: number };
+
+export const MAX_PHRASE_WORDS: number;
+
+export function respellForPiper(text: string): string;
 
 export function phonemeClauses(
   text: string,

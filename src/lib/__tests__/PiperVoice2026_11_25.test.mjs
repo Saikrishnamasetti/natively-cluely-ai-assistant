@@ -4,7 +4,7 @@
 // after each comma and sentence end (2026-12-10).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PAUSE_SECONDS, PIPER_VOICE, PIPER_VOICE_BYTES, joinWithPauses, phonemeClauses, piperSupport } from '../piperVoice.mjs';
+import { MAX_PHRASE_WORDS, PAUSE_SECONDS, PIPER_VOICE, PIPER_VOICE_BYTES, joinWithPauses, phonemeClauses, piperSupport, respellForPiper } from '../piperVoice.mjs';
 
 test('Windows: 64-bit loads, 32-bit does not', () => {
   assert.deepEqual(piperSupport('win32', 'x64', '10.0.26300'), { ok: true });
@@ -95,4 +95,61 @@ test('clips are joined with silence after each pause, longer when the voice is s
   const slow = joinWithPauses([{ samples: one, pause: 'sentence' }], rate, 0.5);
   assert.equal(slow.length, 2 + sentenceGap * 2, 'at half speed the pause doubles');
   assert.equal(joinWithPauses([], rate, 1).length, 0);
+});
+
+// 2026-12-15 mock interview: a long sentence ran about 15% faster than a short one (Piper
+// speeds up over a long stretch), and eSpeak read OSPF "ahspf", LACP "lackp", ITIL "it-ill".
+
+test('a clause over MAX_PHRASE_WORDS is voiced as phrases, cut before a joining word, with a short breath', async () => {
+  const text = 'I checked the physical links and the transceiver status on every port and then I verified the trunk configurations across the core switches before the cutover.';
+  assert.deepEqual(await phonemeClauses(text, fakePhonemize), [
+    clause('I CHECKED THE PHYSICAL LINKS AND THE TRANSCEIVER STATUS ON EVERY PORT,', 'phrase'),
+    clause('AND THEN I VERIFIED THE TRUNK CONFIGURATIONS,', 'phrase'),
+    clause('ACROSS THE CORE SWITCHES BEFORE THE CUTOVER.', 'sentence'),
+  ]);
+  assert.ok(PAUSE_SECONDS.phrase < PAUSE_SECONDS.clause, 'a breath is shorter than a comma');
+});
+
+test('a clause of MAX_PHRASE_WORDS or fewer is not cut; with no joining word, the cut is near the middle and not after "the"', async () => {
+  const twelve = 'one two three four five six seven eight nine ten eleven twelve.';
+  assert.equal(twelve.split(' ').length, MAX_PHRASE_WORDS);
+  assert.equal((await phonemeClauses(twelve, fakePhonemize)).length, 1);
+  const seen = [];
+  const spy = async (t) => { seen.push(t); return [t]; };
+  await phonemeClauses('alpha beta gamma delta epsilon zeta the eta theta iota kappa lambda mu nu.', spy);
+  assert.deepEqual(seen, ['alpha beta gamma delta epsilon zeta', 'the eta theta iota kappa lambda mu nu']);
+});
+
+test('respelling: vowel acronyms spelled letter by letter, a middle A as "Eh", plurals as "\'s"', () => {
+  assert.equal(respellForPiper('Check OSPF and EIGRP.'), 'Check O-S-P-F and E-I-G-R-P.');
+  assert.equal(respellForPiper('LACP, ACLs and VLAN IDs'), "L-Eh-C-P, Eh-C-L's and vee-lan I-D's");
+  assert.equal(respellForPiper('AWS IAM'), 'Eh-W-S I-Eh-M');
+});
+
+test('respelling: acronyms said as words stay words, in lower case so eSpeak does not spell them', () => {
+  assert.equal(respellForPiper('LAN or WAN, NAT rules, MAC address, SD-WAN'), 'lan or wan, nat rules, mac address, SD-wan');
+  assert.equal(respellForPiper('SIEM and SOAR'), 'SIEM and SOAR');
+  assert.equal(respellForPiper('BGP, HSRP and MPLS'), 'BGP, HSRP and MPLS', 'no vowel: eSpeak already spells them');
+});
+
+test('respelling: names, standards, numbers and slashes', () => {
+  assert.equal(respellForPiper('ITIL, QoS, Cisco ISE, VeloCloud'), 'eye-till, Q-o-S, Cisco ice, Vello Cloud');
+  assert.equal(respellForPiper('802.1X and 802.1Q'), 'eight-oh-two dot 1 X and eight-oh-two dot 1 Q');
+  assert.equal(respellForPiper('24/7, CI/CD, IDS/IPS'), 'twenty-four seven, C-I C-D, I-D-S I-P-S');
+  assert.equal(respellForPiper('20ms on 10Gbps and 100 Mbps links'), '20 milliseconds on 10 gig and 100 meg links');
+  assert.equal(respellForPiper('OSPFv3 over IPv6 and IPsec'), 'O-S-P-F v3 over I-P v6 and I-P-sec');
+  assert.equal(respellForPiper('ISO 27001'), 'eye-so twenty-seven oh oh 1');
+});
+
+test('respelling leaves plain prose alone, and phonemeClauses voices the respelled text', async () => {
+  const plain = 'Honestly, the hard part was alignment; we fixed it: slowly.';
+  assert.equal(respellForPiper(plain), plain);
+  const seen = [];
+  await phonemeClauses('We run OSPF.', async (t) => { seen.push(t); return [t]; });
+  assert.deepEqual(seen, ['We run O-S-P-F']);
+});
+
+test('a phrase pause is silence of PAUSE_SECONDS.phrase', () => {
+  const pcm = joinWithPauses([{ samples: Float32Array.from([0.5]), pause: 'phrase' }], 1000, 1);
+  assert.equal(pcm.length, 1 + 1000 * PAUSE_SECONDS.phrase);
 });
