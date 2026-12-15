@@ -2024,6 +2024,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   sessionContextSetText: (kind: 'resume' | 'jd' | 'answers', text: string) => ipcRenderer.invoke('session-context:set-text', kind, text),
   sessionContextClear: (kind: 'resume' | 'jd' | 'answers') => ipcRenderer.invoke('session-context:clear', kind),
   sessionContextSetEnabled: (enabled: boolean) => ipcRenderer.invoke('session-context:set-enabled', enabled),
+  sessionContextProfile: (action: 'create' | 'select' | 'rename' | 'delete', id?: string, name?: string) => ipcRenderer.invoke('session-context:profile', action, id, name),
   liveNotesShortenLine: (line: string) => ipcRenderer.invoke('live-notes:shorten-line', line),
   liveNotesAttachImage: () => ipcRenderer.invoke('live-notes:attach-image'),
   followMicDeviceGet: () => ipcRenderer.invoke('follow-mic-device-get'),

@@ -1,14 +1,15 @@
 // Launcher › "Resume & JD": the resume and job description the AI grounds
 // its live answers in. Loaded before a session (a file, or pasted text) and
-// kept until changed, so every later session uses them too. Main stores the
-// text (services/SessionContext.ts) and adds it to every answer's system
-// prompt while "Use in answers" is on. Free; independent of premium Profile
-// Intelligence. Text is extracted on this machine.
+// kept until changed, so every later session uses them too. Kept as named
+// profiles, one per job; the selected profile is the one answers use. Main
+// stores the text (services/SessionContext.ts) and adds the selected profile to
+// every answer's system prompt while "Use in answers" is on. Free; independent
+// of premium Profile Intelligence. Text is extracted on this machine.
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Briefcase, Check, ClipboardPaste, FileText, MessageSquareQuote, Upload, X } from 'lucide-react';
+import { Briefcase, Check, ClipboardPaste, FileText, MessageSquareQuote, Plus, Upload, X } from 'lucide-react';
 import { useT } from '../i18n';
-import type { SessionContextInfo, SessionContextKind as Kind, SessionContextResult } from '../types/electron';
+import type { SessionContextInfo, SessionContextKind as Kind, SessionContextProfileAction, SessionContextResult } from '../types/electron';
 
 const KINDS: readonly Kind[] = ['resume', 'answers', 'jd'];
 const TITLE: Record<Kind, string> = { resume: 'Resume', jd: 'Job description', answers: 'Prepared answers' };
@@ -119,11 +120,111 @@ const SlotCard: React.FC<{
     );
 };
 
+/** Profiles as plain buttons: a native select's popup, like a title tooltip, opens its own OS
+ *  window outside content protection and would show in a screen share (see overlay/ReadAloudPanel.tsx). */
+const ProfileBar: React.FC<{
+    info: SessionContextInfo;
+    busy: boolean;
+    error: string | null;
+    onAction: (action: SessionContextProfileAction, id?: string, name?: string) => void;
+}> = ({ info, busy, error, onAction }) => {
+    const t = useT();
+    const [mode, setMode] = useState<'idle' | 'create' | 'rename' | 'delete'>('idle');
+    const [name, setName] = useState('');
+    // A rename or delete open for one profile must not act on the next one picked.
+    useEffect(() => setMode('idle'), [info.activeProfileId]);
+    const active = info.profiles.find((p) => p.id === info.activeProfileId);
+    const quiet = 'text-xs px-2.5 py-1.5 rounded-md text-text-secondary hover:text-text-primary transition-colors disabled:opacity-50';
+
+    return (
+        <div className="mt-4">
+            <div className="text-xs font-medium text-text-secondary mb-1.5">{t('Profile used in answers')}</div>
+            <div className="flex flex-wrap gap-1.5">
+                {info.profiles.map((p) => {
+                    const on = p.id === info.activeProfileId;
+                    return (
+                        <button
+                            key={p.id}
+                            onClick={() => { if (!on) onAction('select', p.id); }}
+                            disabled={busy}
+                            aria-pressed={on}
+                            className={`max-w-[220px] truncate text-xs font-medium rounded-full px-3 py-1.5 border transition-colors disabled:opacity-50 ${
+                                on ? 'bg-accent-primary/15 border-accent-primary/60 text-text-primary' : 'bg-bg-secondary border-border-subtle text-text-secondary hover:text-text-primary'
+                            }`}
+                        >
+                            {p.name}
+                        </button>
+                    );
+                })}
+                <button
+                    onClick={() => { setName(''); setMode('create'); }}
+                    disabled={busy}
+                    className="flex items-center gap-1 text-xs font-medium rounded-full px-3 py-1.5 border border-dashed border-border-subtle text-text-secondary hover:text-text-primary transition-colors disabled:opacity-50"
+                >
+                    <Plus size={12} />
+                    {t('New profile')}
+                </button>
+            </div>
+
+            {mode === 'idle' && (
+                <div className="flex gap-1 mt-1.5 -ml-2.5">
+                    <button onClick={() => { setName(active?.name ?? ''); setMode('rename'); }} disabled={busy} className={quiet}>{t('Rename')}</button>
+                    {info.profiles.length > 1 && (
+                        <button onClick={() => setMode('delete')} disabled={busy} className="text-xs px-2.5 py-1.5 rounded-md text-text-secondary hover:text-red-400 transition-colors disabled:opacity-50">
+                            {t('Delete')}
+                        </button>
+                    )}
+                </div>
+            )}
+
+            {mode === 'delete' && (
+                <div className="mt-2 rounded-lg border border-red-500/30 bg-red-500/5 p-3 text-xs">
+                    <div className="font-medium text-text-primary truncate">“{active?.name}”</div>
+                    <div className="text-text-secondary mt-0.5">{t('Delete this profile? Its resume, job description and prepared answers are removed from this device.')}</div>
+                    <div className="flex justify-end gap-2 mt-2.5">
+                        <button onClick={() => setMode('idle')} className={quiet}>{t('Cancel')}</button>
+                        <button
+                            onClick={() => { setMode('idle'); onAction('delete', info.activeProfileId); }}
+                            disabled={busy}
+                            className="text-xs font-medium px-3 py-1.5 rounded-md bg-red-500/15 text-red-400 border border-red-500/30 hover:bg-red-500/25 transition-colors disabled:opacity-50"
+                        >
+                            {t('Delete')}
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            {(mode === 'create' || mode === 'rename') && (
+                <form
+                    className="flex gap-2 mt-2"
+                    onSubmit={(e) => { e.preventDefault(); setMode('idle'); onAction(mode, mode === 'rename' ? info.activeProfileId : undefined, name); }}
+                >
+                    <input
+                        autoFocus
+                        aria-label={t('Profile name')}
+                        value={name}
+                        maxLength={40}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder={t('Name, e.g. Acme security manager')}
+                        className="flex-1 min-w-0 rounded-lg bg-bg-secondary border border-border-subtle px-3 py-1.5 text-xs text-text-primary placeholder:text-text-tertiary focus:outline-none focus:border-accent-primary/60"
+                    />
+                    <button type="button" onClick={() => setMode('idle')} className={quiet}>{t('Cancel')}</button>
+                    <button type="submit" disabled={busy || !name.trim()} className="text-xs font-medium rounded-md px-3 py-1.5 bg-accent-primary text-white disabled:opacity-40">
+                        {mode === 'create' ? t('Create') : t('Save')}
+                    </button>
+                </form>
+            )}
+
+            {error && <div className="mt-2 text-xs text-red-400">{error}</div>}
+        </div>
+    );
+};
+
 export const SessionContextModal: React.FC<Props> = ({ open, onClose, onChange }) => {
     const t = useT();
     const [info, setInfo] = useState<SessionContextInfo | null>(null);
-    const [busy, setBusy] = useState<Kind | 'toggle' | null>(null);
-    const [errors, setErrors] = useState<Record<Kind, string | null>>({ resume: null, jd: null, answers: null });
+    const [busy, setBusy] = useState<Kind | 'toggle' | 'profile' | null>(null);
+    const [errors, setErrors] = useState<Record<Kind | 'profile', string | null>>({ resume: null, jd: null, answers: null, profile: null });
     const live = useRef(true);
     const onChangeRef = useRef(onChange);
     onChangeRef.current = onChange;
@@ -147,7 +248,7 @@ export const SessionContextModal: React.FC<Props> = ({ open, onClose, onChange }
         return () => window.removeEventListener('keydown', onKey);
     }, [open, onClose]);
 
-    const apply = async (kind: Kind | 'toggle', call: () => Promise<SessionContextResult> | undefined) => {
+    const apply = async (kind: Kind | 'toggle' | 'profile', call: () => Promise<SessionContextResult> | undefined) => {
         setBusy(kind);
         if (kind !== 'toggle') setErrors((e) => ({ ...e, [kind]: null }));
         try {
@@ -183,7 +284,7 @@ export const SessionContextModal: React.FC<Props> = ({ open, onClose, onChange }
                     <div>
                         <h2 className="text-base font-semibold text-text-primary">{t('Resume & job description')}</h2>
                         <p className="text-xs text-text-secondary mt-1 leading-relaxed">
-                            {t('Answers are written from your resume and your prepared answers, and tailored to the job. Kept on this device and used in every session until you change it.')}
+                            {t('Answers are written from your resume and your prepared answers, and tailored to the job. Keep one profile per job: every session uses the selected one until you pick another. Kept on this device.')}
                         </p>
                     </div>
                     <button onClick={onClose} aria-label={t('Close')} className="p-1 rounded-md text-text-tertiary hover:text-text-primary">
@@ -195,10 +296,17 @@ export const SessionContextModal: React.FC<Props> = ({ open, onClose, onChange }
                     <div className="py-10 text-center text-xs text-text-tertiary">{t('Loading…')}</div>
                 ) : (
                     <>
+                        <ProfileBar
+                            info={info}
+                            busy={busy !== null}
+                            error={errors.profile}
+                            onAction={(action, id, name) => apply('profile', () => api?.sessionContextProfile?.(action, id, name))}
+                        />
                         <div className="flex flex-col gap-3 mt-4">
                             {KINDS.map((kind) => (
                                 <SlotCard
-                                    key={kind}
+                                    // Per profile: an open edit's draft must not be saved into the next profile picked.
+                                    key={`${info.activeProfileId}:${kind}`}
                                     kind={kind}
                                     info={info}
                                     busy={busy === kind}

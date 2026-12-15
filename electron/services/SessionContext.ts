@@ -2,7 +2,8 @@
 // launcher ("Resume & JD") before a session. Stored as plain text in
 // SettingsManager and appended to the system prompt of every live answer by
 // LLMHelper.injectLanguageInstruction, so all providers and all answer paths
-// (what to answer, typed questions, follow-ups) see it.
+// (what to answer, typed questions, follow-ups) see it. Kept as named profiles,
+// one per job; only the active profile reaches the prompt.
 //
 // This is a free, standalone feature. The premium Profile Intelligence
 // pipeline injects its own <candidate_profile>; when that is already in a
@@ -43,6 +44,27 @@ export interface SessionContextState {
   answersFileName: string;
 }
 
+/** One saved set of resume, job description and prepared answers. 2026-12-15: the user keeps
+ *  one per job applied for and picks the one the next interview is for; answers use the active one. */
+export interface SessionProfile {
+  id: string;
+  name: string;
+  resumeText: string;
+  resumeFileName: string;
+  jdText: string;
+  jdFileName: string;
+  answersText: string;
+  answersFileName: string;
+}
+/** Stored under one settings key, so every profile change is a single write. */
+export interface SessionProfiles {
+  activeId: string;
+  items: SessionProfile[];
+}
+export type SessionProfileAction = 'create' | 'select' | 'rename' | 'delete';
+export const SESSION_PROFILES_MAX = 20;
+export const SESSION_PROFILE_NAME_MAX_CHARS = 40;
+
 const MAX_CHARS: Record<SessionContextKind, number> = {
   resume: SESSION_RESUME_MAX_CHARS,
   jd: SESSION_JD_MAX_CHARS,
@@ -50,11 +72,11 @@ const MAX_CHARS: Record<SessionContextKind, number> = {
 };
 const maxFor = (kind: SessionContextKind) => MAX_CHARS[kind];
 
-/** SettingsManager keys for each kind's [text, fileName]. */
-const KEYS = {
-  resume: ['sessionResumeText', 'sessionResumeFileName'],
-  jd: ['sessionJdText', 'sessionJdFileName'],
-  answers: ['sessionAnswersText', 'sessionAnswersFileName'],
+/** Each kind's [text, fileName] fields in a profile. */
+const FIELDS = {
+  resume: ['resumeText', 'resumeFileName'],
+  jd: ['jdText', 'jdFileName'],
+  answers: ['answersText', 'answersFileName'],
 } as const;
 
 // Measured in a real interview (2026-12-03, General mode, resume and JD loaded):
@@ -140,17 +162,47 @@ export function withSessionContext(systemPrompt: string, block: string): string 
   return `${systemPrompt}${block}`;
 }
 
-export function getSessionContext(): SessionContextState {
-  const sm = settings();
+const str = (value: unknown): string => (typeof value === 'string' ? value : '');
+
+function profileFrom(raw: Record<string, unknown>, id: string, name: string): SessionProfile {
   return {
-    enabled: sm.get('sessionContextEnabled') !== false,
-    resumeText: String(sm.get('sessionResumeText') ?? ''),
-    resumeFileName: String(sm.get('sessionResumeFileName') ?? ''),
-    jdText: String(sm.get('sessionJdText') ?? ''),
-    jdFileName: String(sm.get('sessionJdFileName') ?? ''),
-    answersText: String(sm.get('sessionAnswersText') ?? ''),
-    answersFileName: String(sm.get('sessionAnswersFileName') ?? ''),
+    id,
+    name,
+    resumeText: str(raw.resumeText),
+    resumeFileName: str(raw.resumeFileName),
+    jdText: str(raw.jdText),
+    jdFileName: str(raw.jdFileName),
+    answersText: str(raw.answersText),
+    answersFileName: str(raw.answersFileName),
   };
+}
+
+/** The saved profiles, as fresh copies (never the settings store's own objects). Until the
+ *  first profile change is saved, the one set kept in the six session* keys is "Profile 1". */
+export function getSessionProfiles(): SessionProfiles {
+  const sm = settings();
+  const stored = sm.get('sessionProfiles') as { activeId?: unknown; items?: unknown } | undefined;
+  const items = (Array.isArray(stored?.items) ? stored.items : [])
+    .filter((p): p is Record<string, unknown> => !!p && typeof p === 'object' && typeof p.id === 'string' && p.id !== '')
+    .map((p, i) => profileFrom(p, p.id as string, str(p.name).trim() || `Profile ${i + 1}`));
+  if (items.length === 0) {
+    items.push(profileFrom({
+      resumeText: sm.get('sessionResumeText'),
+      resumeFileName: sm.get('sessionResumeFileName'),
+      jdText: sm.get('sessionJdText'),
+      jdFileName: sm.get('sessionJdFileName'),
+      answersText: sm.get('sessionAnswersText'),
+      answersFileName: sm.get('sessionAnswersFileName'),
+    }, 'default', 'Profile 1'));
+  }
+  const activeId = items.some((p) => p.id === stored?.activeId) ? (stored!.activeId as string) : items[0].id;
+  return { activeId, items };
+}
+
+export function getSessionContext(): SessionContextState {
+  const { activeId, items } = getSessionProfiles();
+  const { id: _id, name: _name, ...active } = items.find((p) => p.id === activeId) ?? items[0];
+  return { enabled: settings().get('sessionContextEnabled') !== false, ...active };
 }
 
 /** Read LIVE on every call, never memoised: esbuild inlines this module into
@@ -164,12 +216,48 @@ export function getSessionContextBlock(): string {
   }
 }
 
-/** @returns false when the settings store refused the write. */
+/** Changes the active profile only. @returns false when the settings store refused the write. */
 export function setSessionContextText(kind: SessionContextKind, text: unknown, fileName = ''): boolean {
-  const sm = settings();
+  const { activeId, items } = getSessionProfiles();
   const clean = normalizeSessionText(text, kind);
-  const [textKey, nameKey] = KEYS[kind];
-  return sm.set(textKey, clean) && sm.set(nameKey, clean ? fileName : '');
+  const [textField, nameField] = FIELDS[kind];
+  const edit = (p: SessionProfile): SessionProfile => ({ ...p, [textField]: clean, [nameField]: clean ? fileName : '' });
+  return settings().set('sessionProfiles', { activeId, items: items.map((p) => (p.id === activeId ? edit(p) : p)) });
+}
+
+const profileName = (name: unknown): string =>
+  typeof name === 'string' ? name.replace(/\s+/g, ' ').trim().slice(0, SESSION_PROFILE_NAME_MAX_CHARS) : '';
+
+/** Create (empty, and made active), select, rename or delete a profile. The last profile
+ *  cannot be deleted; deleting the active one makes the first remaining one active.
+ *  @returns '' when saved, else why not. */
+export function changeSessionProfile(
+  action: SessionProfileAction,
+  id?: unknown,
+  name?: unknown,
+): '' | 'invalid' | 'too_many' | 'settings_store_degraded' {
+  const { activeId, items } = getSessionProfiles();
+  let next: SessionProfiles;
+  if (action === 'create') {
+    if (items.length >= SESSION_PROFILES_MAX) return 'too_many';
+    const created = profileFrom({}, `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`, profileName(name) || `Profile ${items.length + 1}`);
+    next = { activeId: created.id, items: [...items, created] };
+  } else {
+    const target = items.find((p) => p.id === id);
+    if (!target) return 'invalid';
+    if (action === 'select') {
+      next = { activeId: target.id, items };
+    } else if (action === 'rename') {
+      next = { activeId, items: items.map((p) => (p === target ? { ...p, name: profileName(name) || p.name } : p)) };
+    } else if (action === 'delete') {
+      if (items.length === 1) return 'invalid';
+      const rest = items.filter((p) => p !== target);
+      next = { activeId: target.id === activeId ? rest[0].id : activeId, items: rest };
+    } else {
+      return 'invalid';
+    }
+  }
+  return settings().set('sessionProfiles', next) ? '' : 'settings_store_degraded';
 }
 
 export function clearSessionContext(kind: SessionContextKind): boolean {
@@ -180,11 +268,14 @@ export function setSessionContextEnabled(enabled: boolean): boolean {
   return settings().set('sessionContextEnabled', enabled);
 }
 
-/** What the renderer shows: names, sizes and the text itself (for editing). */
+/** What the renderer shows: the profiles, then the active one's names, sizes and text (for editing). */
 export function describeSessionContext() {
   const s = getSessionContext();
+  const { activeId, items } = getSessionProfiles();
   return {
     enabled: s.enabled,
+    profiles: items.map(({ id, name }) => ({ id, name })),
+    activeProfileId: activeId,
     resume: { fileName: s.resumeFileName, chars: s.resumeText.length, text: s.resumeText },
     jd: { fileName: s.jdFileName, chars: s.jdText.length, text: s.jdText },
     answers: { fileName: s.answersFileName, chars: s.answersText.length, text: s.answersText },

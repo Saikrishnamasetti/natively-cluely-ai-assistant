@@ -177,6 +177,10 @@ const Launcher: React.FC<LauncherProps> = ({ request, onStartMeeting, onOpenSett
         void window.electronAPI?.sessionContextGet?.().then((r) => { if (r) setSessionContext(r); }).catch(() => {});
     }, []);
     const sessionContextLoaded = Boolean(sessionContext?.enabled && (sessionContext.resume.chars > 0 || sessionContext.jd.chars > 0 || sessionContext.answers.chars > 0));
+    // With more than one profile, the pill names the one the next session will use.
+    const sessionProfileName = sessionContext && sessionContext.profiles.length > 1
+        ? sessionContext.profiles.find((p) => p.id === sessionContext.activeProfileId)?.name
+        : undefined;
     useEffect(() => {
         let mounted = true;
         console.log("Launcher mounted");
@@ -1110,7 +1114,8 @@ const Launcher: React.FC<LauncherProps> = ({ request, onStartMeeting, onOpenSett
                                             }`}
                                         >
                                             {sessionContextLoaded ? <CheckCircle size={13} /> : <FileText size={13} />}
-                                            <span>{t('Resume & JD')}</span>
+                                            {/* No wider than the "Resume & JD" label: the header has a few px to spare at the default size, and more wraps "My Natively". */}
+                                            <span className="max-w-[80px] truncate">{sessionProfileName || t('Resume & JD')}</span>
                                         </button>
                                         <SessionContextModal
                                             open={sessionContextOpen}

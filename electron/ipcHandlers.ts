@@ -41,7 +41,7 @@ import { buildRerankProbe } from './services/reranking/rerankProbe';
 import { ProviderStatusRegistry } from './services/ProviderStatusRegistry';
 import { SkillsManager } from './services/SkillsManager';
 import { SAFE_DOCUMENT_EXTENSIONS, extractSafeDocumentText } from './services/SafeDocumentTextExtractor';
-import { clearSessionContext, describeSessionContext, setSessionContextEnabled, setSessionContextText, type SessionContextKind } from './services/SessionContext';
+import { changeSessionProfile, clearSessionContext, describeSessionContext, SESSION_PROFILES_MAX, setSessionContextEnabled, setSessionContextText, type SessionContextKind } from './services/SessionContext';
 import { DEFAULT_BUILTIN_SKILL_IDS, type SkillUploadPayload } from './services/skills/SkillValidator';
 
 import { TRIAL_SENTINEL_KEY, DOM_CONTEXT_MAX_CHARS } from './config/constants';
@@ -14262,6 +14262,14 @@ export function initializeIpcHandlers(appState: AppState): void {
   safeHandle('session-context:set-enabled', async (_, enabled: unknown) => {
     if (typeof enabled !== 'boolean') return { success: false, error: 'invalid' };
     if (!setSessionContextEnabled(enabled)) return { success: false, error: 'settings_store_degraded' };
+    return { success: true, ...describeSessionContext() };
+  });
+  // Profiles: one resume, JD and prepared answers per job; answers use the active one.
+  safeHandle('session-context:profile', async (_, action: unknown, id: unknown, name: unknown) => {
+    if (action !== 'create' && action !== 'select' && action !== 'rename' && action !== 'delete') return { success: false, error: 'invalid' };
+    const problem = changeSessionProfile(action, id, name);
+    if (problem === 'too_many') return { success: false, error: `You can keep up to ${SESSION_PROFILES_MAX} profiles. Delete one to add another.` };
+    if (problem) return { success: false, error: problem };
     return { success: true, ...describeSessionContext() };
   });
   // The notes window's "Attach image": a picture kept with the running meeting

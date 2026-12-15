@@ -1,6 +1,7 @@
 import { app } from 'electron';
 import fs from 'fs';
 import path from 'path';
+import type { SessionProfiles } from './SessionContext';
 
 export interface AppSettings {
     /** The Calendar account name whose full-name mentions in saved notes were carried
@@ -204,6 +205,9 @@ export interface AppSettings {
     /** The user's own prepared answers (the third "Resume & JD" box). */
     sessionAnswersText?: string;
     sessionAnswersFileName?: string;
+    /** Named "Resume & JD" profiles; answers use the active one. Once saved it
+     *  replaces the six keys above, which builds before 2026-12-15 still read. */
+    sessionProfiles?: SessionProfiles;
     sessionContextEnabled?: boolean;
     // Phase 6 — TelemetryService toggle. Defaults to true (local-only JSONL).
     // When false, no telemetry is written to disk and no sinks fire.

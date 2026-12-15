@@ -104,8 +104,12 @@ export type DirectAssistEvent =
 /** Mirrors electron/llm/visionResolver.ts VisionModelState (the renderer never imports from electron/*). */
 /** Session context (launcher "Resume & JD"), as main describes it. */
 export type SessionContextKind = 'resume' | 'jd' | 'answers'
+export type SessionContextProfileAction = 'create' | 'select' | 'rename' | 'delete'
 export interface SessionContextInfo {
   enabled: boolean
+  /** Saved profiles; the three slots below are the active one's. */
+  profiles: { id: string; name: string }[]
+  activeProfileId: string
   resume: { fileName: string; chars: number; text: string }
   jd: { fileName: string; chars: number; text: string }
   answers: { fileName: string; chars: number; text: string }
@@ -189,6 +193,7 @@ export interface ElectronAPI {
   sessionContextSetText?: (kind: SessionContextKind, text: string) => Promise<SessionContextResult>
   sessionContextClear?: (kind: SessionContextKind) => Promise<SessionContextResult>
   sessionContextSetEnabled?: (enabled: boolean) => Promise<SessionContextResult>
+  sessionContextProfile?: (action: SessionContextProfileAction, id?: string, name?: string) => Promise<SessionContextResult>
   /** The notes window's "Shorten": the tightened line, or null when it must not replace the original. */
   liveNotesShortenLine?: (line: string) => Promise<{ text: string | null }>
   /** The notes window's "Attach image": picks a picture, keeps it with the meeting, describes it for the notes. */
