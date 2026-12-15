@@ -1510,6 +1510,8 @@ export class AppState {
   public processingHelper: ProcessingHelper
 
   private intelligenceManager: IntelligenceManager
+  // When the echo guard last took read-aloud's own voice out of meeting audio.
+  private readAloudEchoSeenAt = 0
   private themeManager: ThemeManager
   private ragManager: RAGManager | null = null
   private modeReferenceRetryPromise: Promise<void> | null = null
@@ -4157,6 +4159,7 @@ export class AppState {
       if (speaker === 'interviewer') {
         const heard = readAloudEcho.withoutEcho(segment.text);
         if (heard !== segment.text) {
+          this.readAloudEchoSeenAt = Date.now();
           if (!heard) return;
           segment = { ...segment, text: heard };
         }
@@ -4808,11 +4811,16 @@ export class AppState {
       }
     });
     capture.on('speech_edge', (edge: SpeechEdge) => {
+      if (this.systemAudioCapture !== capture || edge?.channel !== 'interviewer') return;
       // Auto Answer's stall cap: the interviewer talking again ends the stop
       // it would otherwise promote a frozen interim on.
-      if (this.systemAudioCapture === capture && edge?.channel === 'interviewer' && edge.speaking) {
-        this.simpleAutoAnswer.onLocalSpeechStart();
-      }
+      if (edge.speaking) this.simpleAutoAnswer.onLocalSpeechStart();
+      // A key press waits for the interviewer's words in flight (llm/pressSettle.ts). Where
+      // meeting audio carries read-aloud's own voice (another output device, the macOS Core
+      // Audio tap, older Windows: the echo guard took some out lately), a start while it
+      // plays is not the interviewer. Ends always pass, so the state never sticks.
+      const ownVoiceHeard = readAloudEcho.speaking() && Date.now() - this.readAloudEchoSeenAt < 120_000;
+      if (!edge.speaking || !ownVoiceHeard) this.intelligenceManager?.noteInterviewerSpeech(edge.speaking, edge.atMs);
     });
     // setupAudioRecoveryHandler registers its own 'error' listener — do not
     // add a duplicate logger here or the same error reports twice.

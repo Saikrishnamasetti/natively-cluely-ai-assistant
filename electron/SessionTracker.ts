@@ -255,6 +255,10 @@ export class SessionTracker {
 
     // Track interim interviewer segment
     private lastInterimInterviewer: TranscriptSegment | null = null;
+    // The capture's interviewer speech marks (main: 'speech_edge'), and when their last line came.
+    private interviewerSpeaking = false;
+    private interviewerSpeechEndedAt = 0;
+    private lastInterviewerFinalAt = 0;
 
     // Detected coding question from transcript or screenshot extraction
     private detectedCodingQuestion: string | null = null;
@@ -654,6 +658,7 @@ export class SessionTracker {
                 this.lastInterimInterviewer = segment;
             } else {
                 this.lastInterimInterviewer = null;
+                this.lastInterviewerFinalAt = Date.now();
 
                 // Add segment to rolling buffer and evict old entries
                 this.recentInterviewerBuffer.push({ text: segment.text, timestamp: segment.timestamp });
@@ -767,6 +772,24 @@ export class SessionTracker {
             return this.assistantResponseHistory.filter((r) => r.surface === surface);
         }
         return this.assistantResponseHistory;
+    }
+
+    /** The capture heard the interviewer start or stop talking (epoch ms). An end with no start taken is ignored. */
+    noteInterviewerSpeech(speaking: boolean, atMs: number): void {
+        if (!speaking && this.interviewerSpeaking) this.interviewerSpeechEndedAt = atMs;
+        this.interviewerSpeaking = speaking;
+    }
+
+    /**
+     * The interviewer is talking, or stopped under 2.5 s ago and no line of theirs has come
+     * in since: words still on their way through speech-to-text. The capture marks the end
+     * 600 ms after the last sound and local speech-to-text can finish the line before that,
+     * so a line from the 700 ms before the mark counts.
+     */
+    interviewerWordsInFlight(now: number = Date.now()): boolean {
+        if (this.interviewerSpeaking) return true;
+        const ended = this.interviewerSpeechEndedAt;
+        return ended > 0 && now - ended < 2500 && this.lastInterviewerFinalAt < ended - 700;
     }
 
     getLastInterimInterviewer(): TranscriptSegment | null {
@@ -1228,6 +1251,9 @@ export class SessionTracker {
         this.lastAssistantMessage = null;
         this.assistantResponseHistory = [];
         this.lastInterimInterviewer = null;
+        this.interviewerSpeaking = false;
+        this.interviewerSpeechEndedAt = 0;
+        this.lastInterviewerFinalAt = 0;
         this.detectedCodingQuestion = null;
         this.codingQuestionSource = null;
         this.codingQuestionSetAt = null;

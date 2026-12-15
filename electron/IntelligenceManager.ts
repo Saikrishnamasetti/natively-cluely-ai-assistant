@@ -248,6 +248,11 @@ export class IntelligenceManager extends EventEmitter {
     // Transcript Handling (delegates to engine)
     // ============================================
 
+    /** The capture heard the interviewer start or stop talking: a key press waits on words in flight. */
+    noteInterviewerSpeech(speaking: boolean, atMs: number): void {
+        this.session.noteInterviewerSpeech(speaking, atMs);
+    }
+
     handleTranscript(segment: import('./SessionTracker').TranscriptSegment): void {
         this.engine.handleTranscript(segment);
         // The live copy on disk follows finished lines (LiveMeetingJournal: a

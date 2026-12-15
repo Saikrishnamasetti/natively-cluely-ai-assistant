@@ -2239,6 +2239,7 @@ export class IntelligenceEngine extends EventEmitter {
             if (!isSpeculative && forceFresh && !question?.trim()) {
                 const settle = await waitForInterviewerSettle({
                     pendingInterim: () => this.session.getLastInterimInterviewer(),
+                    wordsInFlight: () => this.session.interviewerWordsInFlight(),
                     now: () => Date.now(),
                     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
                     cancelled: isWtaSuperseded,
