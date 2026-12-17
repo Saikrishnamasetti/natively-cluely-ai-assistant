@@ -140,3 +140,9 @@ test('security terms are spelled out or respelled so the voice says them right (
 test('words that only contain a security acronym are left alone', () => {
     assert.equal(n('Cisco ASAs and IAMs and Ad hoc and qa.'), 'Cisco ASAs and IAMs and Ad hoc and qa.');
 });
+
+test('802.1X is a standard, not a multiplier (2026-12-16 mock: "802.1 times")', () => {
+    assert.equal(n('For an 802.1X network, check RADIUS.'), 'For an 802.1X network, check RADIUS.');
+    assert.equal(n('It ran 3.5x faster, 10X cheaper.'), 'It ran 3.5 times faster, 10 times cheaper.');
+});
+

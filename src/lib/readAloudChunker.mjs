@@ -6,7 +6,9 @@
 // stream ends.
 //
 // - A sentence ends at . ! ? followed by whitespace, or at a newline — but not
-//   after "e.g." / "i.e." / "vs.", which sit mid-sentence.
+//   after "e.g." / "i.e." / "vs.", which sit mid-sentence, nor after a list
+//   item's number ("1. I'd start…"): the 2026-12-16 mock read "One." "Two."
+//   "Three." aloud between the steps, and the user repeated them.
 // - The FIRST chunk of an answer goes out early, so speech starts sooner: at
 //   the first clause break (, ; : or a dash) once it holds EARLY_WORDS words,
 //   or at the last word boundary once EARLY_CHARS characters have arrived —
@@ -32,13 +34,14 @@ export const CODE_NOTICE = 'Code shown on screen.';
 const FENCE = '```';
 const BOUNDARY = /[.!?](?=\s)|\n/g;
 const MID_SENTENCE_ABBREV = /(?:\be\.g|\bi\.e|\bvs)$/i;
+const LIST_NUMBER = /(?:^|\n)[ \t]*\d{1,2}$/;
 const CLAUSE = /[,;:](?=\s)|\s[-–](?=\s)|—/g;
 
 /** End index (exclusive) of the first sentence in `region`, or -1. */
 function sentenceEnd(region) {
     BOUNDARY.lastIndex = 0;
     for (let m; (m = BOUNDARY.exec(region)); ) {
-        if (m[0] !== '\n' && MID_SENTENCE_ABBREV.test(region.slice(0, m.index))) continue;
+        if (m[0] !== '\n' && (MID_SENTENCE_ABBREV.test(region.slice(0, m.index)) || LIST_NUMBER.test(region.slice(0, m.index)))) continue;
         return m.index + 1;
     }
     return -1;

@@ -108,7 +108,9 @@ export function normalizeForSpeech(text) {
             })
         // Units and numbers.
         .replace(/\bp(\d{2,3}(?:\.\d+)?)\b/gi, 'P $1')
-        .replace(/\b(\d+(?:\.\d+)?)[xX]\b/g, '$1 times')
+        // "3.5x faster" is "times"; "802.1X" is a standard, which the Natural voice
+        // spells (piperVoice.mjs) — the 2026-12-16 mock heard "802.1 times".
+        .replace(/(?<![\d.])\b(?!802\.)(\d+(?:\.\d+)?)[xX]\b/g, '$1 times')
         .replace(/(\d)\s?%/g, '$1 percent')
         .replace(/\b(\d+(?:\.\d+)?)\s?ms\b/g, '$1 milliseconds')
         .replace(/\b(\d+(?:\.\d+)?)\s?(?:k|K)\b/g, '$1 thousand')

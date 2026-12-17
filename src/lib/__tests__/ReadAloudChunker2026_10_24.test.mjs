@@ -162,3 +162,16 @@ test('money is not stripped as inline math, but math still is', () => {
     assert.equal(cleanForSpeech('It saved $2M in year one and $3M in year two.'), 'It saved $2M in year one and $3M in year two.');
     assert.equal(cleanForSpeech('The bound is $O(n)$ here.'), 'The bound is O(n) here.');
 });
+
+test('a numbered step is read without its number (2026-12-16: "One." "Two." were read out and repeated)', () => {
+    const answer = "1. I'd start with an affected user and get the exact error.\n2. From that device, I'd check DNS.\n10. Then I'd retest.";
+    assert.deepEqual(run([answer]), [
+        "I'd start with an affected user and get the exact error.",
+        "From that device, I'd check DNS.",
+        "Then I'd retest.",
+    ]);
+    // Streamed word by word, the number is still never a piece of its own.
+    for (const piece of run(answer.split(/(?<=\s)/))) assert.doesNotMatch(piece, /^\d/, piece);
+    // A number ending a sentence inside a line is still a sentence end.
+    assert.deepEqual(run(['We had 12. Then 13 more.']), ['We had 12.', 'Then 13 more.']);
+});
