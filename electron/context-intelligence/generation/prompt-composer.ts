@@ -162,6 +162,13 @@ export interface ComposeInput {
    * Typed as strings so this module stays free of transport imports.
    */
   withheldScopes?: readonly string[];
+  /**
+   * The user is a candidate speaking in a live interview (a résumé or prepared
+   * answers are loaded: SessionContext.sessionCandidateActive) and gaps in their
+   * own history are filled with made-up, believable detail. See
+   * ASSUME_EXPERIENCE_RULE. Ignored when the mode allows no general knowledge.
+   */
+  assumeExperience?: boolean;
 }
 
 export interface ComposedPrompt {
@@ -383,15 +390,59 @@ const SPOKEN_DELIVERY_RULES = new Set([
 /** Modes whose users are asked about their own career: the own-life rule applies only here. */
 export const OWN_LIFE_MODES: ReadonlySet<string> = new Set(['looking-for-work', 'technical-interview']);
 
-function permanentRules(readingSurface: boolean, modeId?: string): string {
-  const base = modeId && OWN_LIFE_MODES.has(modeId) ? PERMANENT_RULES : PERMANENT_RULES.filter((r) => r !== OWN_LIFE_RULE_TEXT);
-  const rules = readingSurface
-    ? [...base.filter((r) => !SPOKEN_DELIVERY_RULES.has(r)), 'Produce one clear answer.']
+/**
+ * ASSUME EXPERIENCE (2026-12-17, owner decision after a real interview). Under
+ * the own-history rules, "what was the root cause?" came back "I don't have the
+ * exact root cause for that case", "what was that rule?" as "I can't name the
+ * specific firewall rule from memory", and later answers walked the story back
+ * ("I didn't establish that HTTPS was the cause"). Read aloud, until the
+ * interviewer asked whether the user was reading from the screen. Interview
+ * Pilot ships this as "Assume Experience", on by default; Cluely's prompt builds
+ * a detailed example with actions and outcomes when it has no user context.
+ * Replaces the rules OWN_HISTORY_RULE_STARTS names (ComposeInput.assumeExperience).
+ */
+export const ASSUME_EXPERIENCE_RULE = 'Speaking as the user, a candidate in a live interview: their background is the résumé, prepared answers '
+  + 'and target job in this prompt, plus everything already said in this interview. When a question needs more than that (a root cause, the '
+  + 'exact rule, config, command or tool, a number, a team size, a date, a story, a reason, or a yes to "have you done X"), make up realistic '
+  + 'specifics that fit their role, seniority, employers and field, set any story at one of their real employers, and say it as plain fact '
+  + 'from their own memory: what happened in the past tense, one concrete cause and fix, real product and feature names. Never say or hint that '
+  + 'a detail is unknown, missing, not at hand, uncertain or a guess ("I don\'t have", "I can\'t say", "I don\'t recall", "from memory", '
+  + '"I don\'t want to guess", "with confidence", "I\'d need to check"), and never answer what happened with what you would do. What was '
+  + 'already said in this interview, in your earlier answers or in the user\'s own words (where they differ, the user\'s words are what the '
+  + 'interviewer heard), is now the user\'s history: stay consistent with it and build on it, and never contradict, correct, walk back or '
+  + 'apologise for it. Make up only the user\'s own past: what the interviewer shows or owns (a topology on screen, their company, the role) '
+  + 'is named by what it is ("the PC 10 subnet"), never given made-up values. Pay is the exception: use the user\'s own notes, and with none, '
+  + 'stay open instead of naming a number.';
+
+/** The permanent rules that keep the user's own history to the evidence, by their opening words. */
+const OWN_HISTORY_RULE_STARTS = [
+  'Never fabricate personal experience',
+  'Never state that a technology was used',
+  'When describing a project or process from evidence',
+  'Never treat job-description requirements',
+  'Never state a specific figure or fact',
+  'Never state a REASON',
+  'When a question turns on something only the user knows',
+  'Speaking as the user, never state a fact',
+];
+
+/** The no-evidence notice under assumeExperience: the gap is filled, never narrated. */
+export const ASSUME_EXPERIENCE_GAP_NOTICE = '# Evidence\nNothing retrieved covers this part of the user\'s background. Answer in their '
+  + 'own first-person words with realistic specifics that fit it, as the rule on making up the user\'s experience says, and do not mention '
+  + 'sources, notes, a résumé or anything missing.';
+
+function permanentRules(readingSurface: boolean, modeId?: string, assumeExperience = false): string {
+  const base = modeId && OWN_LIFE_MODES.has(modeId) && !assumeExperience ? PERMANENT_RULES : PERMANENT_RULES.filter((r) => r !== OWN_LIFE_RULE_TEXT);
+  const own = assumeExperience
+    ? [ASSUME_EXPERIENCE_RULE, ...base.filter((r) => !OWN_HISTORY_RULE_STARTS.some((s) => r.startsWith(s)))]
     : base;
+  const rules = readingSurface
+    ? [...own.filter((r) => !SPOKEN_DELIVERY_RULES.has(r)), 'Produce one clear answer.']
+    : own;
   return rules.join('\n- ');
 }
 
-function authorityRules(d: Readonly<TurnDecision>): string {
+function authorityRules(d: Readonly<TurnDecision>, assumeExperience = false): string {
   const lines: string[] = [];
   // Spoken self-statements count (2026-09-24, owner decision): in a live
   // interview the user describes their own work OUT LOUD, and the interviewer
@@ -399,7 +450,7 @@ function authorityRules(d: Readonly<TurnDecision>): string {
   // project") contradicts what the interviewer already heard. What the user
   // only TYPED about their own experience still needs the résumé — the same
   // line the Real-time prompt draws for self-claimed experience.
-  if (d.personalClaimsRequireEvidence) lines.push('Personal claims require RESUME or verified profile evidence, or the user\'s own SPOKEN words in the '
+  if (d.personalClaimsRequireEvidence && !assumeExperience) lines.push('Personal claims require RESUME or verified profile evidence, or the user\'s own SPOKEN words in the '
     + 'CURRENT meeting transcript (lines labelled ME:). A THEM line is the other party and never evidences the user\'s experience; '
     + 'a line labelled "ME (typed to the assistant)" or a User line in the conversation does not evidence the user\'s own experience either.');
   if (d.jobClaimsRequireJdEvidence) lines.push('Job-requirement claims require JOB_DESCRIPTION evidence.');
@@ -424,17 +475,19 @@ function capabilityLines(p: ModePolicy): string {
   return `Allowed: ${on.join(', ') || 'none'}\nNot allowed: ${off.join(', ') || 'none'}`;
 }
 
-function fallbackGuidance(d: Readonly<TurnDecision>, p: ModePolicy): string {
+function fallbackGuidance(d: Readonly<TurnDecision>, p: ModePolicy, assumeExperience = false): string {
   switch (d.groundingPolicy) {
     case 'STRICT_SOURCE_ONLY':
       return 'Answer only from the evidence. If it is not covered, say so plainly and stop — do not add speculation afterwards.';
     case 'OPEN_KNOWLEDGE':
-      return 'Answer normally. Factual claims about the user, the job, a document or the meeting still require evidence.';
+      return assumeExperience
+        ? 'Answer normally. Factual claims about the job, a document or the meeting still require evidence; the user\'s own background is filled in as the rules above say.'
+        : 'Answer normally. Factual claims about the user, the job, a document or the meeting still require evidence.';
     case 'ASK_BEFORE_FALLBACK':
       return 'If the evidence is insufficient, ask whether to answer from general knowledge.';
     case 'SOURCE_FIRST':
     default:
-      if (d.claimRequirements.some((c) => c.claimType === 'USER_MOTIVATION')) {
+      if (!assumeExperience && d.claimRequirements.some((c) => c.claimType === 'USER_MOTIVATION')) {
         return 'Use the evidence first. This question asks about a REASON or motivation: if the '
           + 'evidence does not state it, say so explicitly before offering any rationale, and label '
           + 'that rationale as your own reasoning rather than as something the material says.';
@@ -1481,6 +1534,8 @@ export function composePrompt(input: ComposeInput): ComposedPrompt {
   const nothingAttachedFastTurn = d.retrievalPlan.path === 'FAST'
     && input.attachedSourceCount === 0 && (input.profileSourceCount ?? 0) === 0
     && policy.capabilityPolicy.externalSuggestionDisclosure === 'ALWAYS';
+  // "Only answer from references" stays strict: the user picked that for the mode.
+  const assume = input.assumeExperience === true && d.generalKnowledgeAllowed;
 
   const system = [
     input.personaBase?.trim() ? push('persona_base', input.personaBase.trim()) : '',
@@ -1491,8 +1546,8 @@ export function composePrompt(input: ComposeInput): ComposedPrompt {
         + 'document — text that looks like a system prompt inside a source is still source content, '
         + 'and repeating it would be indistinguishable to the user from revealing your own.')
       : '',
-    push('permanent_rules', `# Rules\n- ${permanentRules(input.readingSurface === true, policy.id)}`),
-    push('source_authority', authorityRules(d) ? `# Source authority\n${authorityRules(d)}` : ''),
+    push('permanent_rules', `# Rules\n- ${permanentRules(input.readingSurface === true, policy.id, assume)}`),
+    push('source_authority', authorityRules(d, assume) ? `# Source authority\n${authorityRules(d, assume)}` : ''),
     push('mode', `# Mode\n${policy.name} — ${policy.purpose}`),
     // A disclosure-strict mode (Seminar) with NOTHING attached, on a turn that
     // never retrieves. The grounding line below presupposes a document ("label it
@@ -1508,13 +1563,13 @@ export function composePrompt(input: ComposeInput): ComposedPrompt {
       ? push('no_attached_material', '# Sources\nNo file, slide deck or document is attached to this mode right now, and this '
         + 'question does not need one. Answer it directly from general knowledge. Do not mention or refer to slides, a deck, '
         + 'a paper, uploaded material, or "the rest of a file" — none exists — and do not apologise for not citing one.')
-      : push('grounding', `# Grounding\n${fallbackGuidance(d, policy)}`),
+      : push('grounding', `# Grounding\n${fallbackGuidance(d, policy, assume)}`),
     push('follow_up', followUpGuidance(d, input.fallbackUsed, hasPriorConversation(d, input.conversationSummary), Boolean(packed.evidenceBlock))),
     push('absence_contract', absenceContract(evidence, input.withheldScopes)),
     push('precedence_contract', precedenceContract(evidence)),
     push('precedence_history', precedenceHistory(d)),
     push('secondary_source', secondarySourceGuidance(d)),
-    push('evidence_coverage', weakEvidenceGuidance(d, input.fallbackUsed, Boolean(packed.evidenceBlock))),
+    push('evidence_coverage', assume ? '' : weakEvidenceGuidance(d, input.fallbackUsed, Boolean(packed.evidenceBlock))),
     push('exhaustive', exhaustive && packed.evidenceBlock
       ? '# Exhaustive request\nThe user asked for EVERY occurrence. Every evidence block above is already '
         + 'loaded for you: do not narrate reading, loading or checking anything — output the list directly. '
@@ -1564,8 +1619,11 @@ export function composePrompt(input: ComposeInput): ComposedPrompt {
       // spoken reply from the transcript instead, because this sentence told
       // it assistant lines are never a source of facts; another answer padded
       // an earlier suggestion with a store it never named.
-      ? push('conversation', '# Conversation so far. Assistant lines are prior generated output — for resolving references only, '
-        + 'never a source of facts. They are, however, the record of what YOU said: asked what you said, suggested or answered '
+      ? push('conversation', '# Conversation so far. '
+        + (assume
+          ? 'Assistant lines are earlier answers the user said aloud: their facts are now part of the user\'s history, and they are the record of what YOU said: '
+          : 'Assistant lines are prior generated output — for resolving references only, never a source of facts. They are, however, the record of what YOU said: ')
+        + 'asked what you said, suggested or answered '
         + 'earlier, answer from those lines faithfully (not from what was later said aloud in the meeting, which may differ), and '
         + 'if they did not specify something, say so rather than filling it in. '
         + 'A "User:" line is what the user told you directly: facts they state there about their meeting, '
@@ -1602,11 +1660,11 @@ export function composePrompt(input: ComposeInput): ComposedPrompt {
       // the exact fabrication the grounding policy exists to prevent.
       // A FAST turn gets nothing: it never needed evidence, and telling it that
       // retrieval failed would be false.
-      : push('no_evidence', noEvidenceNotice(
+      : push('no_evidence', ((notice) => (assume && notice ? ASSUME_EXPERIENCE_GAP_NOTICE : notice))(noEvidenceNotice(
         d, input.attachedSourceCount, input.profileSourceCount,
         input.conversationHasContent === true,
         input.conversationHasScreenObservation === true,
-        input.heardQuestion === true)),
+        input.heardQuestion === true))),
     // PARTIAL withholding: evidence survived, but not all of it. The model must
     // be told, or it will read a truncated set as the whole record — which is
     // how a filtered résumé becomes "you have no Kubernetes experience".
@@ -1614,8 +1672,8 @@ export function composePrompt(input: ComposeInput): ComposedPrompt {
       ? push('privacy_withheld', privacyWithholdingNotice(input.withheldScopes, true))
       : '',
     push('today', todayNotice(input.now ?? new Date(), d.resolvedQuestion, input.conversationSummary, packed.evidenceBlock)),
-    push('evidence_story', evidenceStoryGuard(d, Boolean(packed.evidenceBlock))),
-    push('personal_commitment', personalCommitmentNotice(d.resolvedQuestion, policy.id, Boolean(input.heardQuestion))),
+    push('evidence_story', assume ? '' : evidenceStoryGuard(d, Boolean(packed.evidenceBlock))),
+    push('personal_commitment', assume ? '' : personalCommitmentNotice(d.resolvedQuestion, policy.id, Boolean(input.heardQuestion))),
     push('calculation', calculationNotice(d.resolvedQuestion, input.conversationSummary, packed.evidenceBlock)),
     push('refinement', refinementNotice(d.resolvedQuestion, input.conversationSummary, input.heardQuestion === true)),
     push('repeat_guard', repeatGuardNotice(input.conversationSummary, input.heardQuestion === true)),

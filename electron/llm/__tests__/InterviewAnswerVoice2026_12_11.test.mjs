@@ -54,7 +54,9 @@ describe('a loaded resume carries the interview rules', () => {
     assert.match(b, /WRONG: "I'd need to double-check the exact headcount/);
   });
   test('light spoken fillers, kept out of names, numbers and code', () => {
-    assert.match(b, /light touch of spoken fillers such as "you know", "I mean"/);
+    // 2026-12-17: "you know" left the list with the owner's never-"you" rule.
+    assert.match(b, /light touch of spoken fillers such as "I mean", "honestly"/);
+    assert.doesNotMatch(b, /fillers such as "you know"|"you know\?" tag/);
     assert.match(b, /about one every two or three sentences/);
     assert.match(b, /never in code, commands or numbered steps/);
     assert.match(b, /No "um", "uh" or filler "like"/);

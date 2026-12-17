@@ -4027,8 +4027,13 @@ export class IntelligenceEngine extends EventEmitter {
                     })();
                     const _ctx = this.v3ModeRetrievalContext(_screenDescription);
                     if (!_ctx) return undefined;
+                    // A loaded résumé or prepared answers: speak as the candidate and fill gaps (2026-12-17).
+                    const _assumeExperience = (() => {
+                        try { return (require('./services/SessionContext') as typeof import('./services/SessionContext')).sessionCandidateActive(); } catch { return false; }
+                    })();
                     const _v3 = await buildV3Prompt({
                         surface: 'what-to-answer',
+                        assumeExperience: _assumeExperience,
                         // The user's own spoken line was chosen above: its "we" is theirs.
                         questionSpeaker: questionSpokenByUser && !question?.trim() ? 'user' : 'other',
                         // Low-confidence query rewrite: the user's fast model, 1.5 s hard cap.
@@ -4148,6 +4153,10 @@ export class IntelligenceEngine extends EventEmitter {
                         // median 155). It still rides — as the app's DEFAULT.
                         defaultLengthDirective: (() => {
                             try {
+                                // A candidate's spoken answers take the owner's own length rule; code keeps its own.
+                                if (_assumeExperience && !isCodingAnswerType(answerPlan.answerType)) {
+                                    return (require('./services/SessionContext') as typeof import('./services/SessionContext')).INTERVIEW_LENGTH_DIRECTIVE;
+                                }
                                 const { renderLengthDirectiveForPlan } = require('./llm/AnswerPlanner') as typeof import('./llm/AnswerPlanner');
                                 // The interviewer's latest line too: "give me more detail" is often a line before the question the plan picked.
                                 return renderLengthDirectiveForPlan(answerPlan, question ? '' : `${lastInterviewerTurn ?? ''} ${extractedQuestion?.latestQuestion ?? ''}`) || undefined;
@@ -4347,6 +4356,7 @@ export class IntelligenceEngine extends EventEmitter {
                                     surface: 'live',
                                     tier: v2TierForPromptTier(this.llmHelper.getPromptTier?.()),
                                     activeMode: snapshotModeInfo ?? undefined,
+                                    assumeExperience: _assumeExperience,
                                     codingTask: codingTask || _promoted,
                                     codingTaskKind: codingSignals.codingTaskKind ?? _promotedSignals?.codingTaskKind,
                                     codingShape: _codingShape,
@@ -8250,6 +8260,10 @@ export class IntelligenceEngine extends EventEmitter {
                         // the two call sites' traces separable (they previously
                         // both recorded legacyPath 'v3-manual-chat').
                         pathTag: 'engine',
+                        // See the what-to-answer call site.
+                        assumeExperience: (() => {
+                            try { return (require('./services/SessionContext') as typeof import('./services/SessionContext')).sessionCandidateActive(); } catch { return false; }
+                        })(),
                         question,
                         modeTemplateType: _ctx.raw,
                         modeUniqueId: _ctx.modeUniqueId,

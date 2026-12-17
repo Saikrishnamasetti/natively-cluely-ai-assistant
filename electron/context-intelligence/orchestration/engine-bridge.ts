@@ -192,6 +192,8 @@ export interface BridgeInput {
    * test gets the fixed behaviour by default.
    */
   multiTurnHistory?: boolean;
+  /** See ComposeInput.assumeExperience. Resolved by the caller (SessionContext.sessionCandidateActive), like the flags above. */
+  assumeExperience?: boolean;
   retrieval?: RetrievalPort;
   /**
    * Surface persona/voice contract factory (2026-08-02). Called AFTER the
@@ -617,6 +619,7 @@ export async function buildV3Prompt(input: BridgeInput): Promise<BridgeResult | 
       // Defect D (2026-08-01): the CLARIFICATION verdict was computed and then
       // dropped here — the composer is the only place it can act.
       fallbackUsed: result.trace.fallbackUsed,
+      assumeExperience: input.assumeExperience === true,
     });
 
     // What this prompt actually carries: the scopes of the evidence that

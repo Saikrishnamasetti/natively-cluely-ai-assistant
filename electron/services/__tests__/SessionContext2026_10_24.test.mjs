@@ -37,7 +37,8 @@ test('resume and JD go in the grounding tags with their rules', () => {
   assert.match(block, /<candidate_profile source="user_resume">\nJane Doe — 5 yrs Go\n<\/candidate_profile>/);
   assert.match(block, /<target_job source="user_jd">\nSenior Go engineer\n<\/target_job>/);
   assert.match(block, /first person/);
-  assert.match(block, /never invent/);
+  // 2026-12-17: a gap is filled with a believable detail, never left as "not there" (AssumeExperience2026_12_17).
+  assert.match(block, /make up a realistic one that fits their role, seniority and employers/);
   assert.match(block, /Tailor answers to the role/);
 });
 

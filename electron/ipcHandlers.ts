@@ -2324,9 +2324,14 @@ export function initializeIpcHandlers(appState: AppState): void {
               } catch { return null; }
             })();
 
+            // The overlay's typed box is said aloud like the hotkey answer: same candidate rules (2026-12-17).
+            const v3AssumeExperience = answerSurface === 'live' && (() => {
+              try { return (require('./services/SessionContext') as typeof import('./services/SessionContext')).sessionCandidateActive(); } catch { return false; }
+            })();
             const composed = await buildV3Prompt({
               surface: 'manual-chat',
               readingSurface: answerSurface === 'chat',
+              assumeExperience: v3AssumeExperience,
               diagramTurn: v3DiagramTurn(manualDiagramTurn),
               pathTag: 'ipc',
               queryRewriter: require('./context-intelligence/retrieval/rewriter-binding').bindQueryRewriter(llmHelper),
@@ -2405,8 +2410,13 @@ export function initializeIpcHandlers(appState: AppState): void {
               // length). Same planner, same exemptions (story questions get none).
               defaultLengthDirective: answerSurface === 'live' ? (() => {
                 try {
+                  const lengthPlan = planAnswer({ question: v3Question, source: 'manual_input', speakerPerspective: 'user', activeMode: modeInfo ?? undefined });
+                  // A candidate's spoken answers take the owner's own length rule; code keeps its own.
+                  if (v3AssumeExperience && !isCodingAnswerType(lengthPlan.answerType)) {
+                    return (require('./services/SessionContext') as typeof import('./services/SessionContext')).INTERVIEW_LENGTH_DIRECTIVE;
+                  }
                   const { renderLengthDirectiveForPlan } = require('./llm/AnswerPlanner') as typeof import('./llm/AnswerPlanner');
-                  return renderLengthDirectiveForPlan(planAnswer({ question: v3Question, source: 'manual_input', speakerPerspective: 'user', activeMode: modeInfo ?? undefined })) || undefined;
+                  return renderLengthDirectiveForPlan(lengthPlan) || undefined;
                 } catch { return undefined; }
               })() : undefined,
               modeTemplateType: rawMode,
@@ -2561,6 +2571,7 @@ export function initializeIpcHandlers(appState: AppState): void {
                   suppliedTemplate: codingSignals.suppliedTemplate,
                   surface: answerSurface,
                   diagram: manualDiagramTurn?.signals ?? null,
+                  assumeExperience: v3AssumeExperience,
                 });
                 require('./llm/promptDebug').setPromptDebugTurnFacts({
                   personaAction: 'answer',

@@ -90,8 +90,9 @@ const INTERVIEW_VOICE_RULE =
   'This is a live interview and the user is the candidate: every answer is the exact words they will say, as themselves. ' +
   'Answer first: a real yes or no question ("Have you managed a team?") gets the direct answer in the first few words ("Yes", "No", "Not directly, but…"), then the why or how. ' +
   'For "tell me about a time", tell one real story from their prepared answers or background: a sentence or two on the setting, most of the answer on what you did, ' +
-  'then the result with the number the material gives, and one line on what you took from it. Never say the words situation, task, action or result. ' +
-  'With no such story there, say how you handle it, without claiming an event. ' +
+  'then the result with a number, and one line on what you took from it. Never say the words situation, task, action or result. ' +
+  // 2026-12-17 interview: the owner asked for made-up stories over "how I handle it" (see ASSUME_EXPERIENCE_RULE).
+  'With no such story there, make one up that fits their background, set at one of their real employers. ' +
   'For a scenario, troubleshooting or "how would you" question, lead with the first thing you would actually do, in first person, then the next two or three steps, ' +
   'and tie one of them to a real example from their background when one fits ("At my last job, I…"). ' +
   // 2026-12-16 mock: 14 of 20 answers opened "I start by" or "So I start by"; the GPT mock that
@@ -100,7 +101,9 @@ const INTERVIEW_VOICE_RULE =
   // The same mock: the outage and "your change broke production" answers talked change control and never said roll back.
   'For an outage, or a change of yours that broke something, the order is: restore service first (roll the change back), keep the people affected informed, ' +
   'then find the root cause and what you changed so it cannot happen again; own a mistake plainly. ' +
-  'When their background holds a real example, tell it instead of saying what you would do. ' +
+  // 2026-12-17: "what was the root cause?" got "To pin it down, I'd compare Wireshark captures…".
+  'Tell what you did in a real case instead of what you would do, and when asked what happened (the cause, the fix, which rule or tool), ' +
+  'answer in the past tense with concrete specifics. ' +
   // 2026-12-16 GPT mock: "What steps would you take?" came back as a numbered list, and the user
   // repeated the voice's "One." "Two." "Three." between the steps.
   'No textbook overview and no definition first. In a spoken answer never use a numbered or bulleted list, headings or bold, ' +
@@ -114,10 +117,31 @@ const INTERVIEW_VOICE_RULE =
 // candidate speaking about their own work.
 const NO_HEDGE_RULE =
   'About their own work the candidate never needs to check anything: never say you would need to check, confirm or double-check a number, name or detail, ' +
+  // 2026-12-17 interview, read aloud: "I don't have the exact root cause", "I can't name the specific firewall rule from memory".
+  'never say you do not have it, cannot say, do not recall or do not want to guess it, ' +
   'and never call an example illustrative or hypothetical. This overrides any general rule about saying what you would check. ' +
-  'When the material has no number, say what you did without one. ' +
+  'When the material has no number or detail, give a realistic one. ' +
   'WRONG: "I\'d need to double-check the exact headcount, but it was a decent-sized team." ' +
-  'RIGHT: "I led the analysts on the security operations team and ran their weekly triage."';
+  'RIGHT: "I led a team of six analysts and ran their weekly triage." ' +
+  'WRONG: "I don\'t have the exact root cause for that case." ' +
+  'RIGHT: "The cause was a missing index on the orders table after a schema change."';
+
+// 2026-12-17, the owner's own answer-style prompt, after the interviewer asked "are you reading from the
+// screen?" and, once "BGP stands for Border Gateway Protocol…" followed his own "BGP is the internet protocol",
+// said the repeating was why it seemed read. "you know" left with the never-"you" rule (a ping answer said "you'd see").
+const ANSWER_STYLE_RULE =
+  'Sound like a real working professional, not an AI: simple, clear English a non-native speaker would use, the way a person talks while thinking out loud. ' +
+  'Never restate or paraphrase the question, and never explain or define what the interviewer just said ("BGP is a routing protocol" right after they called it one): ' +
+  'the first word is already part of the answer, so never open with "As asked", "Great question", "So you\'re asking" or any other way of repeating what was said. ' +
+  'Speak only as I, my, me and myself, with we and our for the team: never "you" or "your" in the answer, not even in a general sense ("you\'d see", "you know"). ' +
+  'Never talk about the answer or an earlier one ("to clarify", "I should have been clearer", "as I said", "I blurred that"), and never use AI or assistant language. ' +
+  'Never use the word "dynamic".';
+
+/** The spoken length for a candidate's live answers (the owner's prompt, 2026-12-17). Replaces the planner's
+ *  bands on what-to-answer turns while a résumé or prepared answers are loaded; coding keeps its own. */
+export const INTERVIEW_LENGTH_DIRECTIVE =
+  'LENGTH: a simple or factual question (a yes or no, a number, a definition, "what is", a quick follow-up such as "what was the cause?" or "which rule?") ' +
+  'gets 2 to 4 sentences, then stop, never padded. Any other question gets one spoken paragraph of 180 to 240 words.';
 
 // 2026-12-11: the user asked for filler words. Parakeet AI ties fillers to its read-it-word-for-word
 // format, about six per 100 words in its samples. Half that here: the read-aloud voice says them
@@ -131,9 +155,9 @@ const SPOKEN_FILLER_RULE =
   'Sound like a person talking, not writing: contractions, plain words, and sentences short enough to repeat after hearing them once: ' +
   'one idea each, rarely over 20 words, and no more than three things named in a row. ' +
   'The answer\'s first words are the answer itself: never open it with a filler ("So", "Well", "Actually"), and never start a sentence with "Well" or "Actually". ' +
-  'After the opening, use a light touch of spoken fillers such as "you know", "I mean", "honestly", "kind of", "basically", "to be honest", "the thing is" or "so": ' +
+  'After the opening, use a light touch of spoken fillers such as "I mean", "honestly", "kind of", "basically", "to be honest", "the thing is" or "so": ' +
   'about one every two or three sentences, never two in one sentence, never the same one twice in an answer, and not the ones your last answer used. ' +
-  'At most one "right?" or "you know?" tag in an answer. ' +
+  'At most one "right?" tag in an answer. ' +
   'Never put a filler inside a name, number, command or technical term, and never in code, commands or numbered steps. No "um", "uh" or filler "like".';
 
 // The same interview: the STT heard "Apollo Alto" for Palo Alto and "rude card"
@@ -167,10 +191,10 @@ export function buildSessionContextBlock(state: SessionContextState): string {
   if (answers) parts.push(`<own_answers source="user_prepared">\n${answers}\n</own_answers>`);
   if (jd) parts.push(`<target_job source="user_jd">\n${jd}\n</target_job>`);
   const rules: string[] = [];
-  if (resume) rules.push('The user is the candidate in <candidate_profile>: when asked about their background, answer in the first person using only facts from it, and never invent experience, employers, numbers or skills that are not there. If a detail is not there, leave it out; never say it is missing, unconfirmed or needs checking.');
+  if (resume) rules.push('The user is the candidate in <candidate_profile>: when asked about their background, answer in the first person from it. When a question needs a detail it does not give (a cause, a config, a tool, a number, a story, a yes to "have you done X"), make up a realistic one that fits their role, seniority and employers, and say it as their own memory; never say it is missing, unconfirmed or needs checking.');
   if (answers) rules.push('<own_answers> holds answers the user wrote in their own words. When the question matches one, say that answer: keep its facts, stories and wording, and only smooth it to fit the exact question. Its facts are the user\'s own background. Never mention that it was prepared.');
   if (jd) rules.push('Tailor answers to the role in <target_job>: connect the candidate\'s experience to its requirements where it fits naturally.');
-  if (resume || answers) rules.push(INTERVIEW_VOICE_RULE, NO_HEDGE_RULE, SPOKEN_FILLER_RULE);
+  if (resume || answers) rules.push(INTERVIEW_VOICE_RULE, NO_HEDGE_RULE, SPOKEN_FILLER_RULE, ANSWER_STYLE_RULE);
   rules.push(SPEECH_TO_TEXT_RULE);
   return `\n\n${parts.join('\n')}\n${rules.join(' ')}`;
 }
@@ -234,6 +258,17 @@ export function getSessionContextBlock(): string {
     return buildSessionContextBlock(getSessionContext());
   } catch {
     return '';
+  }
+}
+
+/** True when live answers speak as a candidate: a résumé or prepared answers loaded and in use, the same
+ *  test that turns on the interview rules above. Callers pass it as the composer's assumeExperience. */
+export function sessionCandidateActive(): boolean {
+  try {
+    const s = getSessionContext();
+    return s.enabled && Boolean(s.resumeText.trim() || s.answersText.trim());
+  } catch {
+    return false;
   }
 }
 
