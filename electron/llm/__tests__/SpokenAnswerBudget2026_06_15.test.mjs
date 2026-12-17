@@ -239,6 +239,11 @@ describe('classifyShortBand — adaptive 15-30s band (signal-based)', () => {
     ['STANDARD', 'experience_answer', 'default', 'Have you ever led a team and what happened?'],
     ['BRIEF', 'jd_fit_answer', 'default', 'Would you relocate?'],
     ['BRIEF', 'jd_fit_answer', 'default', 'Is microservices a good fit here?'],
+    // A polite request is not a yes/no question (2026-12-16 mock: 68 words for this one).
+    ['STANDARD', 'experience_answer', 'default', 'Can you explain your experiences in network design, implementation, and site readiness?'],
+    ['STANDARD', 'experience_answer', 'default', 'Could you describe your role at your last job?'],
+    ['STANDARD', 'experience_answer', 'default', 'Can you walk us through the migration?'],
+    ['BRIEF', 'experience_answer', 'default', 'Can you configure BGP on a Nexus switch?'],
   ];
   for (const [expected, type, style, q] of cases) {
     test(`${expected}: ${type} "${q.slice(0, 36)}"`, () => {

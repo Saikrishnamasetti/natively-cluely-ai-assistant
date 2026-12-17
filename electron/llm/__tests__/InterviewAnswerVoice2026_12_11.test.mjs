@@ -54,19 +54,25 @@ describe('a loaded resume carries the interview rules', () => {
     assert.match(b, /WRONG: "I'd need to double-check the exact headcount/);
   });
   test('light spoken fillers, kept out of names, numbers and code', () => {
-    assert.match(b, /light touch of spoken fillers such as "so", "you know", "I mean"/);
+    assert.match(b, /light touch of spoken fillers such as "you know", "I mean"/);
     assert.match(b, /about one every two or three sentences/);
     assert.match(b, /never in code, commands or numbered steps/);
     assert.match(b, /No "um", "uh" or filler "like"/);
   });
   test('2026-12-15: no filler opener, no "Well" or "Actually" sentences, no repeats', () => {
-    assert.match(b, /never open it with a filler, and never start a sentence with "Well" or "Actually"/);
+    assert.match(b, /never open it with a filler \("So", "Well", "Actually"\), and never start a sentence with "Well" or "Actually"/);
     assert.match(b, /never the same one twice in an answer, and not the ones your last answer used/);
     assert.doesNotMatch(b, /"well"|"actually"|mostly at the start of a sentence/, 'the two fillers every mock answer opened with are out of the list');
   });
   test('2026-12-15: a new example each time, and no goodbye on a misheard line', () => {
     assert.match(b, /Use an example you have not told yet in this interview/);
     assert.match(b, /never say goodbye, thank them for their time or close the conversation yourself/);
+  });
+  test('2026-12-16: openings vary, "So" is not the first filler, and an outage is fixed before it is explained', () => {
+    assert.match(b, /no two answers in an interview start with the same words, and "I start" or "I'd start" at most once/);
+    assert.doesNotMatch(b, /start with the first thing you would actually do|fillers such as "so"/, 'the words the mock answers copied into their openings');
+    assert.match(b, /restore service first \(roll the change back\), keep the people affected informed/);
+    assert.match(b, /own a mistake plainly/);
   });
   test('the old brevity wording is gone', () => {
     assert.doesNotMatch(b, /short sentences that are easy to say aloud|at most two more steps/);
@@ -96,3 +102,11 @@ test('a composed live interview answer has no leftover short-answer rule', () =>
   assert.match(all, /about a minute/);
   assert.match(lengthLine, /roughly 45 to 75 words \(yes or no \(or the fact\) first/, 'a yes/no question gets the short answer-first band');
 });
+
+test('2026-12-16 GPT mock: steps are said in sentences, never a numbered list, and sentences stay repeatable', () => {
+  const b = block({ resumeText: 'Jane, network engineer at Contoso' });
+  assert.match(b, /never use a numbered or bulleted list, headings or bold, even when they ask for steps: say the steps in plain sentences/);
+  assert.doesNotMatch(b, /no list unless they ask for steps/, 'the old rule let "What steps would you take?" become a numbered list');
+  assert.match(b, /one idea each, rarely over 20 words, and no more than three things named in a row/);
+});
+

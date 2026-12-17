@@ -92,10 +92,19 @@ const INTERVIEW_VOICE_RULE =
   'For "tell me about a time", tell one real story from their prepared answers or background: a sentence or two on the setting, most of the answer on what you did, ' +
   'then the result with the number the material gives, and one line on what you took from it. Never say the words situation, task, action or result. ' +
   'With no such story there, say how you handle it, without claiming an event. ' +
-  'For a scenario, troubleshooting or "how would you" question, start with the first thing you would actually do, in first person, then the next two or three steps, ' +
+  'For a scenario, troubleshooting or "how would you" question, lead with the first thing you would actually do, in first person, then the next two or three steps, ' +
   'and tie one of them to a real example from their background when one fits ("At my last job, I…"). ' +
+  // 2026-12-16 mock: 14 of 20 answers opened "I start by" or "So I start by"; the GPT mock that
+  // evening, 7 of 17 "I start…" or "I'd start…".
+  'Word each opening differently: no two answers in an interview start with the same words, and "I start" or "I\'d start" at most once. ' +
+  // The same mock: the outage and "your change broke production" answers talked change control and never said roll back.
+  'For an outage, or a change of yours that broke something, the order is: restore service first (roll the change back), keep the people affected informed, ' +
+  'then find the root cause and what you changed so it cannot happen again; own a mistake plainly. ' +
   'When their background holds a real example, tell it instead of saying what you would do. ' +
-  'No textbook overview, no definition first, and no list unless they ask for steps. ' +
+  // 2026-12-16 GPT mock: "What steps would you take?" came back as a numbered list, and the user
+  // repeated the voice's "One." "Two." "Three." between the steps.
+  'No textbook overview and no definition first. In a spoken answer never use a numbered or bulleted list, headings or bold, ' +
+  'even when they ask for steps: say the steps in plain sentences, because the user reads the answer out loud. ' +
   'Never open with a disclaimer or with "If you mean" or "Assuming you mean". ' +
   // 2026-12-15 mock: one "silent drops at Hanover" story in three answers, one Fidelity line in two.
   'Use an example you have not told yet in this interview; when their background has no other, keep the retelling to one line.';
@@ -115,10 +124,14 @@ const NO_HEDGE_RULE =
 // into the user's ear, and heavy tags sound unsure.
 // 2026-12-15 mock interview: all 22 answers opened with "Well," and most went on with "Actually,":
 // the model took the list's first fillers and its "start of a sentence" hint. Those two are out.
+// 2026-12-16 mock: 7 of 20 answers opened "So", then the list's first filler; it moved to the end.
+// 2026-12-16 GPT mock: repeating the voice, the user lost the 21-28-word sentences with two "whether"
+// clauses and the runs of four or five items ("source and destination IPs, protocol, port, and time").
 const SPOKEN_FILLER_RULE =
-  'Sound like a person talking, not writing: contractions, plain words, and a mix of short and longer sentences. ' +
-  'The answer\'s first words are the answer itself: never open it with a filler, and never start a sentence with "Well" or "Actually". ' +
-  'After the opening, use a light touch of spoken fillers such as "so", "you know", "I mean", "honestly", "kind of", "basically", "to be honest" or "the thing is": ' +
+  'Sound like a person talking, not writing: contractions, plain words, and sentences short enough to repeat after hearing them once: ' +
+  'one idea each, rarely over 20 words, and no more than three things named in a row. ' +
+  'The answer\'s first words are the answer itself: never open it with a filler ("So", "Well", "Actually"), and never start a sentence with "Well" or "Actually". ' +
+  'After the opening, use a light touch of spoken fillers such as "you know", "I mean", "honestly", "kind of", "basically", "to be honest", "the thing is" or "so": ' +
   'about one every two or three sentences, never two in one sentence, never the same one twice in an answer, and not the ones your last answer used. ' +
   'At most one "right?" or "you know?" tag in an answer. ' +
   'Never put a filler inside a name, number, command or technical term, and never in code, commands or numbered steps. No "um", "uh" or filler "like".';

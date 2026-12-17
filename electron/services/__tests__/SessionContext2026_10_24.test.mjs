@@ -55,7 +55,7 @@ test('JD alone has no candidate rules', () => {
 test('a resume turns on the interview voice, the leave-it-out rule and the STT rule', () => {
   const block = mod.buildSessionContextBlock(state({ resumeText: 'Jane, network engineer' }));
   assert.match(block, /live interview and the user is the candidate/);
-  assert.match(block, /start with the first thing you would actually do/);
+  assert.match(block, /lead with the first thing you would actually do/);
   assert.match(block, /then the next two or three steps/);
   assert.match(block, /No textbook overview/);
   assert.match(block, /"If you mean"/);

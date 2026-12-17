@@ -272,6 +272,10 @@ const POSSESSIVE_WHAT_RE = /\bwhat(?:'s| is| are)\s+(?:your|my|our|their|his|her
 // A behavioral story/recall cue. A yes/no question carrying one of these ("Did you EVER…",
 // "…and what happened?") needs a 3-4 sentence story, so it must NOT collapse to BRIEF.
 const STORY_OPENER_RE = /\b(?:ever|time\s+(?:you|when)|tell\s+me\s+about|describe\s+a|what\s+happened|walk\s+me\s+through\s+a)\b/i;
+// A polite request in yes/no clothing ("Can you explain your experience in network design…?")
+// asks for the explanation, not for a yes: 2026-12-16 mock, it got the BRIEF band and a 68-word answer.
+const POLITE_REQUEST_RE =
+  /^\s*(?:can|could|would|will)\s+you\s+(?:please\s+)?(?:explain|describe|elaborate|walk|talk|tell|share|give|outline|summari[sz]e|discuss|expand|clarify|break\s+down|go\s+(?:over|through|into)|(?:run|take)\s+(?:me|us)\s+through)\b/i;
 
 // FULLER signals: the question invites a touch more REASONING depth — "how would you approach",
 // a comparison/choice rationale ("why X over Y"), an opinion/take, or "walk me through your
@@ -311,7 +315,7 @@ export function classifyShortBand(
       (BRIEF_QUESTION_RE.test(q) && wordCount <= 14) ||
       (DEFINITION_RE.test(q) && !POSSESSIVE_WHAT_RE.test(q)) ||
       (FACTUAL_LOOKUP_RE.test(q) && wordCount <= 9)
-    ) && !STORY_OPENER_RE.test(q);
+    ) && !STORY_OPENER_RE.test(q) && !POLITE_REQUEST_RE.test(q);
   // A reasoning / opinion / "how would you" question → FULLER (still SPOKEN_SHORT).
   const looksFuller = FULLER_QUESTION_RE.test(q);
 
