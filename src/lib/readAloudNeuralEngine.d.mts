@@ -1,6 +1,6 @@
 // Ambient declaration for src/lib/readAloudNeuralEngine.mjs. Source of truth is
 // the .mjs — keep this file in sync if its exports change.
-import type { SpeechEngine } from './readAloudQueue.mjs';
+import type { SpeechEngine, SpeechPosition } from './readAloudQueue.mjs';
 
 type Handlers = { onStart: () => void; onEnd: () => void };
 
@@ -15,4 +15,4 @@ export function createNeuralEngine(deps: {
   held?: () => boolean;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
-}): SpeechEngine;
+}): SpeechEngine & { position(): SpeechPosition | null };

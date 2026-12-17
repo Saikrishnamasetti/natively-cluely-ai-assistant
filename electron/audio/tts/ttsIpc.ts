@@ -6,6 +6,7 @@
 import { BrowserWindow, dialog } from 'electron';
 import { piperTts } from './PiperTtsService';
 import { readAloudEcho } from './readAloudEchoGuard';
+import { KeybindManager } from '../../services/KeybindManager';
 
 type SafeHandle = (channel: string, listener: (event: any, ...args: any[]) => Promise<any> | any) => void;
 
@@ -64,6 +65,10 @@ export function registerTtsIpc(safeHandle: SafeHandle): void {
   });
   safeHandle('tts:voice', (_event, state: unknown) => {
     if (state === 'paused' || state === 'playing' || state === 'stopped') readAloudEcho.noteVoice(state);
+  });
+  // The overlay has an answer to read, or has finished or dropped it: the Back/Next keys are held meanwhile.
+  safeHandle('tts:reading', (_event, reading: unknown) => {
+    KeybindManager.getInstance().setReadAloudActive(reading === true);
   });
 }
 

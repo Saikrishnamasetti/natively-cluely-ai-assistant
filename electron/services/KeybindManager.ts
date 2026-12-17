@@ -9,7 +9,7 @@ import {
     listRegistrationFailures,
 } from './keybindRegistrationState';
 import { isRegisterableAccelerator, probeAccelerator } from './acceleratorValidation';
-import { buildChordTable, type Win32Chord } from './winChord';
+import { acceleratorToWin32Chord, buildChordTable, type Win32Chord } from './winChord';
 import { SettingsManager } from './SettingsManager';
 
 export interface KeybindConfig {
@@ -54,6 +54,13 @@ export const DEFAULT_KEYBINDS: KeybindConfig[] = [
     // the Windows stealth-hook chord table (winChord.ts handles A-Z/0-9/Enter/Space/arrows), so it relies
     // on RegisterHotKey alone. Renamed from chat:stopReadAloud (Ctrl+9), so a saved Ctrl+9 is dropped.
     { id: 'chat:pauseReadAloud', label: 'Pause / Resume Reading Aloud', accelerator: 'Control+`', isGlobal: true, defaultAccelerator: 'Control+`' },
+    // Back to the sentence being read (or the one before) and on to the next one. Bare arrows, asked for
+    // after a 2026-12-16 mock interview: the hand that holds Ctrl+` for the pause finds them blind. A bare
+    // arrow taken from every app for the whole meeting would break the cursor keys everywhere, so these are
+    // registered only while read-aloud has an answer to read or a paused one (setReadAloudActive). Outside
+    // the Windows stealth-hook chord table, which needs Ctrl (winChord.ts): RegisterHotKey alone.
+    { id: 'chat:readAloudBack', label: 'Read Aloud: Back a Sentence', accelerator: 'Left', isGlobal: true, defaultAccelerator: 'Left' },
+    { id: 'chat:readAloudNext', label: 'Read Aloud: Next Sentence', accelerator: 'Right', isGlobal: true, defaultAccelerator: 'Right' },
     // Scroll shortcuts are global so they work in stealth mode without the user
     // having to click the Natively window first (regression fix for issue #233).
     // Each press kicks an inertial scroll loop in the renderer: a single tap
@@ -86,8 +93,16 @@ export const DEFAULT_KEYBINDS: KeybindConfig[] = [
     { id: 'dictation:toggle', label: 'Dictate to Clipboard', accelerator: 'CommandOrControl+Shift+D', isGlobal: true, defaultAccelerator: 'CommandOrControl+Shift+D' },
 ];
 
+/** Shortcuts held only while read-aloud is reading (setReadAloudActive). */
+const READ_ALOUD_KEY_IDS: ReadonlySet<string> = new Set(['chat:readAloudBack', 'chat:readAloudNext']);
+
 export class KeybindManager {
     private static instance: KeybindManager;
+    /** The overlay's read-aloud has an answer to read, or a paused one. */
+    private readAloudActive = false;
+    // Accelerators the health check could not take back, logged once each (not every 10 s)
+    // until they are taken back or a full re-registration pass starts over.
+    private unrecoveredLogged: Set<string> = new Set();
     private keybinds: Map<string, KeybindConfig> = new Map();
     private filePath: string;
     private windowHelper: any; // Type avoided for circular dep, passed in init
@@ -116,6 +131,9 @@ export class KeybindManager {
     public setMode(mode: 'launcher' | 'overlay') {
         if (this.activeMode === mode) return;
         this.activeMode = mode;
+        // A meeting window that closed mid-answer may never have said it stopped
+        // reading: the next meeting starts with the arrow keys free.
+        if (mode === 'launcher') this.readAloudActive = false;
         console.log(`[KeybindManager] Mode changed to: ${mode}. Refreshing global shortcuts.`);
         this.registerGlobalShortcuts();
         this.notifyChordsChanged();
@@ -152,6 +170,7 @@ export class KeybindManager {
         // Dictation's key is taken from other apps only while dictation is on,
         // in both modes (in a meeting a press says why it is refused).
         if (actionId === 'dictation:toggle') return SettingsManager.getInstance().get('dictationEnabled') === true;
+        if (READ_ALOUD_KEY_IDS.has(actionId)) return this.activeMode === 'overlay' && this.readAloudActive;
         if (this.activeMode === 'overlay') return true;
 
         // In launcher mode, register visibility shortcuts. window:move-* is NOT
@@ -179,6 +198,50 @@ export class KeybindManager {
         // screenshot. Registered, they also kept Ctrl+Y (Redo) and
         // Cmd+Y (History) from every other app.
 
+        return false;
+    }
+
+    /**
+     * Read-aloud started having something to read (an answer, or a paused one),
+     * or said or dropped all of it. Its Back/Next keys are taken from other apps
+     * only meanwhile, so the arrow keys work everywhere else the rest of the time.
+     * Only those two are touched: no unregisterAll(), no gap in the others.
+     */
+    public setReadAloudActive(active: boolean): void {
+        if (this.readAloudActive === active) return;
+        this.readAloudActive = active;
+        let chords = false;
+        for (const id of READ_ALOUD_KEY_IDS) {
+            const kb = this.keybinds.get(id);
+            const acc = kb?.accelerator?.trim();
+            if (!kb?.isGlobal || !acc || !isRegisterableAccelerator(acc)) continue;
+            if (acceleratorToWin32Chord(acc, id)) chords = true;
+            try {
+                if (this.shouldRegister(id)) {
+                    if (!globalShortcut.isRegistered(acc)) {
+                        globalShortcut.register(acc, () => {
+                            this.onShortcutTriggeredCallbacks.forEach(cb => cb(id));
+                        });
+                    }
+                    this.markRegistration(id, acc, globalShortcut.isRegistered(acc));
+                } else if (globalShortcut.isRegistered(acc) && !this.heldByAnotherShortcut(id, acc)) {
+                    globalShortcut.unregister(acc);
+                }
+            } catch (e) {
+                console.warn(`[KeybindManager] Could not ${active ? 'take' : 'release'} ${acc} (${id}):`, e);
+            }
+        }
+        console.log(`[KeybindManager] Read-aloud keys ${active ? 'held' : 'released'}`);
+        // Only a rebind to a Ctrl chord is in the Windows guard's table.
+        if (chords) this.notifyChordsChanged();
+    }
+
+    /** Another registered shortcut of this app uses the same keys (unregistering would drop it too). */
+    private heldByAnotherShortcut(id: string, acc: string): boolean {
+        const keys = this.normalizeAccelerator(acc);
+        for (const kb of this.keybinds.values()) {
+            if (kb.id !== id && kb.isGlobal && this.normalizeAccelerator(kb.accelerator) === keys && this.shouldRegister(kb.id)) return true;
+        }
         return false;
     }
 
@@ -428,6 +491,7 @@ export class KeybindManager {
     public registerGlobalShortcuts() {
         globalShortcut.unregisterAll();
         this.unusableAccelerators.clear();
+        this.unrecoveredLogged.clear();
         // Drop verdicts this pass is about to re-derive; KEEP verdicts for ids
         // it will not attempt. The predicate mirrors the filter in the loop
         // below, so the two cannot drift: an id is re-tested only if it is
@@ -593,13 +657,18 @@ export class KeybindManager {
                 return;
             }
 
-            lost++;
+            // One another app has held since it was first refused is retried quietly:
+            // logged once, not as a fresh loss every 10 s for the life of the process
+            // (2026-12-16 mock: Ctrl+Alt+Left/Right, 2 errors every 10 s for 25 minutes).
+            const quiet = this.unrecoveredLogged.has(acc);
+            if (!quiet) lost++;
             try {
                 globalShortcut.register(acc, () => {
                     this.onShortcutTriggeredCallbacks.forEach(cb => cb(kb.id));
                 });
                 if (globalShortcut.isRegistered(acc)) {
                     recovered++;
+                    this.unrecoveredLogged.delete(acc);
                     console.warn(`[KeybindManager] Recovered lost shortcut: ${acc} -> ${kb.id}`);
                     // Drop any conflict badge this id is still wearing. The health
                     // check is the only thing that notices when the app that stole
@@ -607,7 +676,10 @@ export class KeybindManager {
                     // shortcut that already works again.
                     this.markRegistration(kb.id, acc, true);
                 } else {
-                    console.error(`[KeybindManager] Could not recover shortcut ${acc} -> ${kb.id} (OS conflict?)`);
+                    if (!quiet) {
+                        this.unrecoveredLogged.add(acc);
+                        console.error(`[KeybindManager] Could not recover shortcut ${acc} -> ${kb.id} (OS conflict?) — retrying quietly`);
+                    }
                     // Conversely, a shortcut lost *after* startup never went through
                     // registerGlobalShortcuts() again, so this is the only place it
                     // can be flagged.

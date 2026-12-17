@@ -2396,6 +2396,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     cancel: () => ipcRenderer.invoke('tts:cancel'),
     noteSpoken: (text) => ipcRenderer.invoke('tts:spoken', text),
     noteVoice: (state) => ipcRenderer.invoke('tts:voice', state),
+    noteReading: (reading) => ipcRenderer.invoke('tts:reading', reading),
   } satisfies TtsApi,
   onDiagramRenderRequest: (callback: (request: { requestId: string; key: string; source: string }) => void) => {
     const subscription = (_e: any, request: any) => callback(request);

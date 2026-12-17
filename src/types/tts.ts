@@ -37,4 +37,6 @@ export interface TtsApi {
   noteSpoken: (text: string) => Promise<void>;
   /** The voice paused, played again or stopped, so main's echo windows follow it. */
   noteVoice: (state: 'paused' | 'playing' | 'stopped') => Promise<void>;
+  /** Read-aloud has something to read (true) or has said or dropped all of it (false): main holds the Back/Next keys meanwhile. */
+  noteReading: (reading: boolean) => Promise<void>;
 }

@@ -6,7 +6,9 @@
  * the results in the order asked, back to back, through Web Audio. onStart fires
  * when the phrase is scheduled to be heard (its start time plus the output
  * latency), onEnd when its buffer has played. cancel() stops every source at
- * once and drops audio that arrives afterwards.
+ * once and drops audio that arrives afterwards. position() says which phrase
+ * (by the index speak() was given) is audible and how far into it, on the
+ * AudioContext's clock, which stands still while the voice is paused.
  *
  * Raw PCM in an AudioBuffer fetches no URL, so the page's CSP is untouched.
  *
@@ -30,7 +32,8 @@ export function createNeuralEngine(deps) {
   let generation = 0;
   let chain = Promise.resolve();
   let tail = 0; // context time at which the audio scheduled so far ends
-  const sources = new Set();
+  /** Scheduled sources -> { index, at, end } in context time. */
+  const sources = new Map();
   const timers = new Set();
 
   const later = (fn, ms) => {
@@ -39,7 +42,7 @@ export function createNeuralEngine(deps) {
   };
 
   return {
-    speak(text, handlers) {
+    speak(text, handlers, index) {
       const gen = generation;
       const audio = Promise.resolve()
         .then(() => deps.synthesize(text))
@@ -64,19 +67,32 @@ export function createNeuralEngine(deps) {
         source.connect(ctx.destination);
         const at = Math.max(ctx.currentTime, tail);
         tail = at + buffer.duration;
+        sources.set(source, { index, at, end: tail });
         source.onended = () => {
           sources.delete(source);
           if (gen === generation) handlers.onEnd();
         };
-        sources.add(source);
         source.start(at);
         later(() => { if (gen === generation) handlers.onStart(); }, (at - ctx.currentTime + (ctx.outputLatency || 0)) * 1000);
       });
     },
 
+    /** { index, frac } of the phrase heard now (or next up, at 0), or null when nothing is scheduled. */
+    position() {
+      if (!sources.size) return null;
+      const ctx = deps.getContext();
+      const t = ctx.currentTime - (ctx.outputLatency || 0);
+      let nextUp = null;
+      for (const s of sources.values()) {
+        if (t >= s.at && t < s.end) return { index: s.index, frac: (t - s.at) / (s.end - s.at) };
+        if (s.at > t && (!nextUp || s.at < nextUp.at)) nextUp = s;
+      }
+      return nextUp ? { index: nextUp.index, frac: 0 } : null;
+    },
+
     cancel() {
       generation += 1;
-      for (const source of sources) {
+      for (const source of sources.keys()) {
         source.onended = null;
         try { source.stop(); } catch { /* never started */ }
       }

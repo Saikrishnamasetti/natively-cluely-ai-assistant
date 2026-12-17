@@ -54,6 +54,14 @@ export interface ReadAloud {
    * for an answer to the new question.
    */
   togglePause: () => void;
+  /**
+   * Back to the sentence being heard, or the one before it if this one has
+   * only just begun (Left arrow), or on to the next sentence (Right arrow). The
+   * voice plays on from there, paused or not. Main holds those keys only while
+   * an answer is being read (onBusy below).
+   */
+  back: () => void;
+  next: () => void;
   /** Every voice the OS offers, best first; online ones last. */
   voices: SpeechSynthesisVoice[];
   /** The voice answers are spoken with, or null for the OS default. */
@@ -178,7 +186,9 @@ export function useReadAloud(): ReadAloud {
       },
     });
     const router: SpeechEngine = {
-      speak: (text, h) => (answerEngineRef.current === 'natural' ? neural : system).speak(text, h),
+      speak: (text, h, index) => (answerEngineRef.current === 'natural' ? neural : system).speak(text, h, index),
+      // The system voice cannot say how far into an utterance it is.
+      position: () => (answerEngineRef.current === 'natural' ? neural.position() : undefined),
       cancel: () => {
         system.cancel();
         neural.cancel();
@@ -188,6 +198,9 @@ export function useReadAloud(): ReadAloud {
     };
     return createSpeechQueue(router, {
       normalize: normalizeForSpeech,
+      held: () => pausedRef.current,
+      // Main takes the Back/Next keys from other apps only while there is something to read.
+      onBusy: (busy) => { void window.electronAPI?.tts?.noteReading?.(busy).catch(() => {}); },
       onStart: ({ index }) => {
         const t = timingRef.current;
         if (index !== 0 || !t || t.startAt != null) return;
@@ -313,6 +326,23 @@ export function useReadAloud(): ReadAloud {
     if (enabledRef.current) setPaused(!pausedRef.current);
   }, []);
 
+  const lastSeekRef = useRef(0);
+  const seek = useCallback((delta: -1 | 1) => {
+    if (!enabledRef.current) return;
+    // A held arrow key repeats ~30 times a second; a deliberate double press is slower.
+    const at = Date.now();
+    if (at - lastSeekRef.current < 150) return;
+    lastSeekRef.current = at;
+    const again = queue.seek(delta);
+    if (!again) return;
+    console.log(`[read-aloud] ${delta < 0 ? 'back' : 'next'}: ${again.length} sentence(s) left`);
+    unpause();
+    // The seek told main's echo guard the voice stopped; what is read again may come back from meeting audio again.
+    if (again.length) void window.electronAPI?.tts?.noteSpoken?.(again.join(' ')).catch(() => {});
+  }, [queue]);
+  const back = useCallback(() => seek(-1), [seek]);
+  const next = useCallback(() => seek(1), [seek]);
+
   const setVoice = useCallback((voiceURI: string) => {
     setSavedVoiceURI(voiceURI);
     store(VOICE_KEY, voiceURI);
@@ -423,7 +453,7 @@ export function useReadAloud(): ReadAloud {
   }, [feed, finish, cancel]);
 
   return {
-    supported, enabled, setEnabled, feed, finish, cancel, togglePause, voices, voice, setVoice, rate, setRate,
+    supported, enabled, setEnabled, feed, finish, cancel, togglePause, back, next, voices, voice, setVoice, rate, setRate,
     preview: () => { void preview(); },
     engine, setEngine, natural, naturalProgress, downloadNatural, chooseNaturalFolder, retryNatural,
   };

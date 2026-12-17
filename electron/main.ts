@@ -2277,6 +2277,8 @@ export class AppState {
           actionId === 'chat:brainstorm' ||
           actionId === 'chat:acceptSuggestion' ||
           actionId === 'chat:pauseReadAloud' ||
+          actionId === 'chat:readAloudBack' ||
+          actionId === 'chat:readAloudNext' ||
           actionId === 'chat:dynamicAction4' ||
           actionId === 'chat:scrollUp' ||
           actionId === 'chat:scrollDown' ||
@@ -2292,6 +2294,8 @@ export class AppState {
             'chat:brainstorm': 'brainstorm',
             'chat:acceptSuggestion': 'acceptSuggestion',
             'chat:pauseReadAloud': 'pauseReadAloud',
+            'chat:readAloudBack': 'readAloudBack',
+            'chat:readAloudNext': 'readAloudNext',
             'chat:dynamicAction4': 'dynamicAction4',
             'chat:scrollUp': 'scrollUp',
             'chat:scrollDown': 'scrollDown',

@@ -10808,6 +10808,8 @@ Provide only the answer, nothing else.`;
       else if (action === 'codeHint') handlers.handleCodeHint();
       else if (action === 'brainstorm') handlers.handleBrainstorm();
       else if (action === 'pauseReadAloud') readAloudRef.current.togglePause();
+      else if (action === 'readAloudBack') readAloudRef.current.back();
+      else if (action === 'readAloudNext') readAloudRef.current.next();
       else if (action === 'scrollUp') inertialScrollRef.current?.kick('vert', -1);
       else if (action === 'scrollDown') inertialScrollRef.current?.kick('vert', 1);
       else if (action === 'scrollLeft') inertialScrollRef.current?.kick('horiz', -1);
@@ -12731,7 +12733,7 @@ Provide only the answer, nothing else.`;
                           aria-label={t('Read answers aloud')}
                           aria-pressed={readAloud.enabled}
                           title={readAloud.enabled
-                            ? `${t('Read aloud is on. Use headphones so the voice isn\'t transcribed.')} ${t('Pause or resume reading')}: ${(shortcuts.pauseReadAloud ?? []).join('+')}`
+                            ? `${t('Read aloud is on. Use headphones so the voice isn\'t transcribed.')} ${t('Pause or resume reading')}: ${(shortcuts.pauseReadAloud ?? []).join('+')}. ${t('Back or next sentence')}: ${(shortcuts.readAloudBack ?? []).join('+')} / ${(shortcuts.readAloudNext ?? []).join('+')}`
                             : t('Read answers aloud')}
                           className="w-7 h-7 rounded-[9px] flex items-center justify-center interaction-base interaction-press overlay-bare-icon"
                         >
