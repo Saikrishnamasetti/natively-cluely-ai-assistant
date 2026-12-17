@@ -105,7 +105,7 @@ test('a clause over MAX_PHRASE_WORDS is voiced as phrases, cut before a joining 
   assert.deepEqual(await phonemeClauses(text, fakePhonemize), [
     clause('I CHECKED THE PHYSICAL LINKS AND THE TRANSCEIVER STATUS ON EVERY PORT,', 'phrase'),
     clause('AND THEN I VERIFIED THE TRUNK CONFIGURATIONS,', 'phrase'),
-    clause('ACROSS THE CORE SWITCHES BEFORE THE CUTOVER.', 'sentence'),
+    clause('ACROSS THE CORE SWITCHES BEFORE THE CUT-OVER.', 'sentence'), // respelled: eSpeak said "cute-over"
   ]);
   assert.ok(PAUSE_SECONDS.phrase < PAUSE_SECONDS.clause, 'a breath is shorter than a comma');
 });
@@ -139,6 +139,9 @@ test('respelling: names, standards, numbers and slashes', () => {
   assert.equal(respellForPiper('20ms on 10Gbps and 100 Mbps links'), '20 milliseconds on 10 gig and 100 meg links');
   assert.equal(respellForPiper('OSPFv3 over IPv6 and IPsec'), 'O-S-P-F v3 over I-P v6 and I-P-sec');
   assert.equal(respellForPiper('ISO 27001'), 'eye-so twenty-seven oh oh 1');
+  // 2026-12-16 mock: eSpeak said "cute-over".
+  assert.equal(respellForPiper('Cutover night: two cutovers, devices prestaged, the demarc checked.'),
+    'Cut-over night: two cut-overs, devices pre-staged, the dee-mark checked.');
 });
 
 test('respelling leaves plain prose alone, and phonemeClauses voices the respelled text', async () => {

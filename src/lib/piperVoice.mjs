@@ -129,6 +129,11 @@ const spell = (letters) => Array.from(letters, (c) => (c === 'A' ? 'Eh' : c)).jo
 export function respellForPiper(text) {
   return String(text)
     .replace(/\b24\/7\b/g, 'twenty-four seven')
+    // eSpeak: "cutover" kjuːɾoʊvɚ ("cute-over", heard in the 2026-12-16 mock),
+    // "prestage" pɹɛsteɪdʒ, "demarc" dᵻmɑːɹk. Hyphenated, each part is said right.
+    .replace(/\b([Cc])utover(s?)\b/g, '$1ut-over$2')
+    .replace(/\b([Pp])restag(e|es|ed|ing)\b/g, '$1re-stag$2')
+    .replace(/\b([Dd])emarc(s?)\b/g, '$1ee-mark$2')
     .replace(/\bCI\/CD\b/g, 'C-I C-D')
     .replace(/\b802\.(\d+)([A-Za-z]{0,3})\b/g, (_, n, l) => `eight-oh-two dot ${n}${l ? ` ${spell(l.toUpperCase())}` : ''}`)
     .replace(/\bISO\s?27(\d)(\d)(\d)\b/g, (_, ...d) => `eye-so twenty-seven ${d.slice(0, 3).map((x) => (x === '0' ? 'oh' : x)).join(' ')}`)
